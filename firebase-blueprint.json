@@ -1,0 +1,199 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile stored under users/{userId}. Strictly restricted to owner read/write.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 512 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "AuctionRoom": {
+      "title": "AuctionRoom",
+      "description": "Persistent record of a private IPL auction room, its configuration, phase, and summary.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomCode": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "roomName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "adminId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "adminName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "phase": {
+          "type": "string",
+          "enum": ["lobby", "live", "summary", "finalization", "ai_completion", "results"]
+        },
+        "isDemo": { "type": "boolean" },
+        "memberIds": { "type": "array" },
+        "startingPurseCr": { "type": "number" },
+        "minIncrementCr": { "type": "number" },
+        "timerSeconds": { "type": "number" },
+        "maxSquadSize": { "type": "number" },
+        "minSquadSize": { "type": "number" },
+        "maxOverseas": { "type": "number" },
+        "maxParticipants": { "type": "number" },
+        "totalSold": { "type": "number" },
+        "totalUnsold": { "type": "number" },
+        "highestBidCr": { "type": "number" },
+        "mostExpensivePlayer": { "type": "string", "maxLength": 100 },
+        "championTeamName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId",
+        "roomCode",
+        "roomName",
+        "adminId",
+        "adminName",
+        "phase",
+        "isDemo",
+        "memberIds",
+        "startingPurseCr",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomParticipant": {
+      "title": "RoomParticipant",
+      "description": "Participant franchise state, purse, overseas count, and readiness inside a room.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "teamCode": { "type": "string", "minLength": 2, "maxLength": 16 },
+        "teamName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "remainingPurseCr": { "type": "number" },
+        "spentCr": { "type": "number" },
+        "squadCount": { "type": "number" },
+        "overseasCount": { "type": "number" },
+        "isReady": { "type": "boolean" },
+        "isFinalized": { "type": "boolean" },
+        "isBot": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "participantId",
+        "roomId",
+        "userId",
+        "displayName",
+        "teamCode",
+        "teamName",
+        "remainingPurseCr",
+        "spentCr",
+        "squadCount",
+        "overseasCount",
+        "isReady",
+        "isFinalized",
+        "isBot",
+        "updatedAt"
+      ]
+    },
+    "AuctionEventRecord": {
+      "title": "AuctionEventRecord",
+      "description": "Immutable timestamped audit log of bids, sales, unsold passes, AI completions, and admin actions.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "eventType": {
+          "type": "string",
+          "enum": ["bid", "sold", "unsold", "skip", "admin_action", "ai_complete", "phase_change"]
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "amountCr": { "type": "number" },
+        "playerName": { "type": "string", "maxLength": 100 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "roomId", "actorId", "eventType", "message", "createdAt"]
+    },
+    "TeamSquadRecord": {
+      "title": "TeamSquadRecord",
+      "description": "Persisted squad roster and budget summary for a participant team inside a room.",
+      "type": "object",
+      "properties": {
+        "participantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamCode": { "type": "string", "maxLength": 16 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "players": { "type": "array" },
+        "totalSpentCr": { "type": "number" },
+        "remainingPurseCr": { "type": "number" },
+        "overseasCount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "participantId",
+        "roomId",
+        "ownerUid",
+        "teamCode",
+        "teamName",
+        "players",
+        "totalSpentCr",
+        "remainingPurseCr",
+        "overseasCount",
+        "updatedAt"
+      ]
+    },
+    "AiAnalysisRecord": {
+      "title": "AiAnalysisRecord",
+      "description": "Structured Gemini squad evaluation and leaderboard result for a completed auction room.",
+      "type": "object",
+      "properties": {
+        "analysisId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "maxLength": 32, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "championTeamName": { "type": "string", "maxLength": 100 },
+        "disclaimer": { "type": "string", "maxLength": 400 },
+        "teams": { "type": "array" },
+        "awards": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "analysisId",
+        "roomId",
+        "createdByUid",
+        "championTeamName",
+        "disclaimer",
+        "teams",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles (owner-only read/write to isolate email PII)."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/AuctionRoom" },
+      "description": "Auction room summaries, settings, membership list (bounded <= 16), and lifecycle phase."
+    },
+    "/rooms/{roomId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/RoomParticipant" },
+      "description": "Participant franchise states and budgets inside an auction room."
+    },
+    "/rooms/{roomId}/auctionEvents/{eventId}": {
+      "schema": { "$ref": "#/entities/AuctionEventRecord" },
+      "description": "Immutable chronological feed of auction events for history & auditing."
+    },
+    "/rooms/{roomId}/teamSquads/{participantId}": {
+      "schema": { "$ref": "#/entities/TeamSquadRecord" },
+      "description": "Persisted squad roster records for each team in a room."
+    },
+    "/rooms/{roomId}/aiAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/AiAnalysisRecord" },
+      "description": "Final Gemini AI squad evaluations, scores, awards, and leaderboard summaries."
+    }
+  }
+}

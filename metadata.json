@@ -1,0 +1,6 @@
+{
+  "name": "IPL Auction Simulator",
+  "description": "Real-time multiplayer IPL-style fantasy cricket player auction with private rooms, server-authoritative bidding, purse & overseas rules, AI squad completion, and Gemini-powered squad analysis.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
