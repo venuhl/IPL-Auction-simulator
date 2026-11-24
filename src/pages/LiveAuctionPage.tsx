@@ -228,9 +228,9 @@ export function LiveAuctionPage({
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 space-y-3.5">
       {/* Compact Broadcast Top Strip */}
-      <div className="bg-[#0E1626] border border-slate-800 rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-[#0E1626] border border-slate-800 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="font-mono-num font-bold text-amber-400 text-sm">{room.roomCode}</span>
           <span className="text-slate-600" aria-hidden="true">/</span>
@@ -470,10 +470,10 @@ export function LiveAuctionPage({
         </div>
       ) : (
         /* ===================== MAIN LIVE BROADCAST STAGE ===================== */
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Center Stage + Bidding Console (8 Cols) */}
-          <div className="lg:col-span-8 space-y-5">
-            {/* Hero Broadcast Player Card */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* Center Stage + Integrated Bidding Console (8 Cols) */}
+          <div className="lg:col-span-8 space-y-4">
+            {/* Hero Broadcast Player Card with Integrated Bidding Controls */}
             <div className="relative rounded-xl overflow-hidden border border-slate-800 bg-[#0E1626]">
               {/* Subtle Stage Backdrop */}
               <div className="absolute inset-0 pointer-events-none">
@@ -542,16 +542,16 @@ export function LiveAuctionPage({
 
               {/* Active Player Content */}
               {currentPlayer ? (
-                <div className="relative z-10 p-6 sm:p-8 space-y-6">
+                <div className="relative z-10 p-5 sm:p-6 space-y-4">
                   {/* Top Row: Player Info + Live Countdown Timer */}
-                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                    <div className="flex items-center gap-5 min-w-0">
+                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div className="flex items-center gap-4 min-w-0">
                       <PlayerAvatar player={currentPlayer} size="stage" showAttribution />
-                      <div className="min-w-0 space-y-1.5">
+                      <div className="min-w-0 space-y-1">
                         <div className="text-xs font-semibold text-amber-400">
                           {currentPlayer.category} · {currentPlayer.role}
                         </div>
-                        <h1 className="font-display text-4xl sm:text-5xl font-bold text-white leading-none">
+                        <h1 className="font-display text-3xl sm:text-5xl font-bold text-white leading-none">
                           {currentPlayer.fullName}
                         </h1>
                         <div className="text-sm text-slate-300">
@@ -578,7 +578,7 @@ export function LiveAuctionPage({
 
                     {/* Giant Tabular Countdown Clock */}
                     <div
-                      className={`shrink-0 w-full md:w-44 rounded-xl border p-4 text-center transition-colors ${
+                      className={`shrink-0 w-full md:w-40 rounded-xl border px-4 py-3 text-center transition-colors ${
                         room.isPaused
                           ? 'bg-slate-900/90 border-slate-700'
                           : isWarning
@@ -597,7 +597,7 @@ export function LiveAuctionPage({
                         </span>
                       </div>
                       <div
-                        className={`font-mono-num text-4xl sm:text-5xl font-bold mt-1 ${
+                        className={`font-mono-num text-4xl font-bold mt-1 ${
                           room.isPaused
                             ? 'text-slate-300'
                             : isWarning
@@ -608,25 +608,25 @@ export function LiveAuctionPage({
                         {formatCountdown(remainingMs)}
                       </div>
                       {antiSnipeRecent && (
-                        <div className="text-[11px] font-semibold text-amber-400 mt-1">
+                        <div className="text-[11px] font-semibold text-amber-400 mt-0.5">
                           Anti-Snipe +{room.settings.antiSnipingExtendSec}s
                         </div>
                       )}
                     </div>
                   </div>
 
-                  {/* Current Bid & Highest Bidder Strip */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-5 border-t border-slate-800/90">
-                    <div className="bg-[#070B14]/85 border border-slate-800 rounded-xl p-4">
+                  {/* Current Bid, Highest Bidder & Player Stats Strip */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-slate-800/90">
+                    <div className="bg-[#070B14]/85 border border-slate-800 rounded-xl p-3.5">
                       <div className="text-xs text-slate-400">
                         {hasBidYet ? 'Current Highest Bid' : 'Opening Base Price'}
                       </div>
-                      <div className="font-mono-num text-3xl font-bold text-amber-400 mt-1">
+                      <div className="font-mono-num text-2xl sm:text-3xl font-bold text-amber-400 mt-1">
                         {formatCr(hasBidYet ? room.currentBidCr : currentPlayer.basePriceCr)}
                       </div>
                     </div>
 
-                    <div className="bg-[#070B14]/85 border border-slate-800 rounded-xl p-4">
+                    <div className="bg-[#070B14]/85 border border-slate-800 rounded-xl p-3.5">
                       <div className="text-xs text-slate-400">Highest Bidder</div>
                       {hasBidYet ? (
                         <div className="mt-1">
@@ -638,17 +638,17 @@ export function LiveAuctionPage({
                           </div>
                         </div>
                       ) : (
-                        <div className="text-sm font-medium text-slate-400 mt-2">
+                        <div className="text-sm font-medium text-slate-400 mt-1.5">
                           No bids placed yet
                         </div>
                       )}
                     </div>
 
-                    <div className="bg-[#070B14]/85 border border-slate-800 rounded-xl p-4">
+                    <div className="bg-[#070B14]/85 border border-slate-800 rounded-xl p-3.5">
                       <div className="text-xs text-slate-400">
                         Sample Benchmark Stats
                       </div>
-                      <div className="mt-1.5 font-mono-num text-xs text-slate-200 space-y-0.5">
+                      <div className="mt-1 font-mono-num text-xs text-slate-200 space-y-0.5">
                         <div>
                           Bat: {currentPlayer.battingStats.runs} runs · SR {currentPlayer.battingStats.strikeRate.toFixed(1)} · Avg {currentPlayer.battingStats.average.toFixed(1)}
                         </div>
@@ -659,8 +659,112 @@ export function LiveAuctionPage({
                     </div>
                   </div>
 
-                  {/* Optional Live Gemini Player Scout Bar */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                  {/* Direct Bidding Actions — Immediately Below Current Bid & Player Stats */}
+                  <div className="space-y-3 pt-1">
+                    {/* Primary Quick Bid (aligned under Opening Base Price) + Quick Increments */}
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                      <button
+                        type="button"
+                        disabled={!canBid}
+                        onClick={() => onPlaceBid(minNextBid)}
+                        className="sm:col-span-4 py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center justify-between gap-2 whitespace-nowrap"
+                      >
+                        <span className="inline-flex items-center gap-2 text-sm font-bold">
+                          <Gavel className="w-4 h-4 shrink-0" />
+                          <span>{hasBidYet ? 'Quick Bid' : 'Place Bid'}</span>
+                        </span>
+                        <span className="font-mono-num text-lg font-extrabold">
+                          {formatCr(minNextBid)}
+                        </span>
+                      </button>
+
+                      <div className="sm:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[0.25, 0.5, 1.0, 2.0].map((inc) => {
+                          const target = hasBidYet
+                            ? Math.round((room.currentBidCr + inc) * 100) / 100
+                            : Math.max(minNextBid, Math.round((minNextBid + inc) * 100) / 100);
+                          const disabled =
+                            !canBid ||
+                            target < minNextBid - 0.001 ||
+                            target > me.remainingPurseCr + 0.001;
+                          return (
+                            <button
+                              key={inc}
+                              type="button"
+                              disabled={disabled}
+                              onClick={() => handleQuickIncrement(inc)}
+                              className="py-2 px-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-[#070B14]/90 disabled:text-slate-600 disabled:border-slate-800 text-white font-semibold text-xs rounded-xl border border-blue-500/40 transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                            >
+                              <span className="block font-mono-num text-sm">+₹{inc.toFixed(2)} Cr</span>
+                              <span className="block text-[11px] opacity-80 font-mono-num">
+                                → {formatCr(target)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Inline Franchise Purse Status + Custom Bid Bar */}
+                    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-2.5 border-t border-slate-800/80">
+                      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                        <FranchiseBadge
+                          code={me.teamCode}
+                          primaryColor={me.primaryColor}
+                          secondaryColor={me.secondaryColor}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
+                            <span className="font-semibold text-white">{me.teamName}</span>
+                            <span className="text-slate-600" aria-hidden="true">·</span>
+                            <span className="font-mono-num text-slate-300">
+                              Purse <strong className="text-amber-400">{formatCr(me.remainingPurseCr)}</strong>
+                            </span>
+                            <span className="text-slate-600" aria-hidden="true">·</span>
+                            <span className="font-mono-num text-slate-400">
+                              Squad {me.squad.length}/{room.settings.maxSquadSize} · OS {me.overseasCount}/{room.settings.maxOverseas}
+                            </span>
+                          </div>
+                          {bidDisabledReason && (
+                            <div className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                              {isLeading ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                              ) : (
+                                <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                              )}
+                              <span>{bidDisabledReason}</span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <form onSubmit={handleCustomBidSubmit} className="flex items-center gap-2 shrink-0">
+                        <input
+                          type="number"
+                          step="0.05"
+                          min={minNextBid}
+                          max={me.remainingPurseCr}
+                          value={customBid}
+                          onChange={(e) => setCustomBid(e.target.value)}
+                          disabled={!canBid}
+                          placeholder={`Custom (min ₹${minNextBid.toFixed(2)})`}
+                          className="w-44 sm:w-48 px-3 py-2 bg-[#070B14]/90 border border-slate-700 rounded-lg text-xs text-white font-mono-num placeholder:text-slate-500 disabled:opacity-50"
+                        />
+                        <button
+                          type="submit"
+                          disabled={!canBid || !customBid}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#152036] hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-700 text-xs font-semibold rounded-lg cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+                        >
+                          <Gavel className="w-3.5 h-3.5 text-amber-400" />
+                          Custom Bid
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+
+                  {/* Optional Live Gemini Player Scout Bar (below bidding actions so opening never pushes bids down) */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/60">
                     <span className="text-[11px] text-slate-500">
                       {currentPlayer.statsLabel} · {currentPlayer.imageLicense}
                     </span>
@@ -668,7 +772,7 @@ export function LiveAuctionPage({
                       type="button"
                       onClick={handleRequestScout}
                       disabled={scoutLoading}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:text-blue-300 cursor-pointer disabled:opacity-50 whitespace-nowrap"
                     >
                       <Brain className="w-3.5 h-3.5" />
                       {scoutLoading ? 'Analyzing Player...' : 'Get Gemini Scout Insight'}
@@ -702,105 +806,6 @@ export function LiveAuctionPage({
                   Preparing next player on the auction stage...
                 </div>
               )}
-            </div>
-
-            {/* Participant Bidding Console */}
-            <div className="bg-[#0E1626] border border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <FranchiseBadge
-                    code={me.teamCode}
-                    primaryColor={me.primaryColor}
-                    secondaryColor={me.secondaryColor}
-                    size="sm"
-                  />
-                  <div>
-                    <div className="text-sm font-semibold text-white">
-                      {me.teamName} — Bidding Desk
-                    </div>
-                    <div className="text-xs text-slate-400 font-mono-num">
-                      Purse: <span className="text-amber-400 font-semibold">{formatCr(me.remainingPurseCr)}</span>
-                      <span className="mx-2" aria-hidden="true">·</span>
-                      Squad: {me.squad.length}/{room.settings.maxSquadSize}
-                      <span className="mx-2" aria-hidden="true">·</span>
-                      Overseas: {me.overseasCount}/{room.settings.maxOverseas}
-                    </div>
-                  </div>
-                </div>
-
-                {bidDisabledReason && (
-                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
-                    {isLeading ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    ) : (
-                      <ShieldAlert className="w-4 h-4 text-amber-400" />
-                    )}
-                    <span>{bidDisabledReason}</span>
-                  </div>
-                )}
-              </div>
-
-              {/* Primary Quick Bid + Increment Buttons */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                <button
-                  type="button"
-                  disabled={!canBid}
-                  onClick={() => onPlaceBid(minNextBid)}
-                  className="col-span-2 sm:col-span-1 py-3 px-3 bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold text-sm rounded-lg transition-colors cursor-pointer disabled:cursor-not-allowed font-mono-num whitespace-nowrap"
-                >
-                  <span className="block text-[10px] font-sans font-semibold uppercase tracking-wide opacity-80">
-                    Quick Bid
-                  </span>
-                  {formatCr(minNextBid)}
-                </button>
-
-                {[0.25, 0.5, 1.0, 2.0].map((inc) => {
-                  const target = hasBidYet
-                    ? Math.round((room.currentBidCr + inc) * 100) / 100
-                    : Math.max(minNextBid, Math.round((minNextBid + inc) * 100) / 100);
-                  const disabled =
-                    !canBid ||
-                    target < minNextBid - 0.001 ||
-                    target > me.remainingPurseCr + 0.001;
-                  return (
-                    <button
-                      key={inc}
-                      type="button"
-                      disabled={disabled}
-                      onClick={() => handleQuickIncrement(inc)}
-                      className="py-3 px-3 bg-blue-600 hover:bg-blue-500 disabled:bg-[#070B14] disabled:text-slate-600 disabled:border-slate-800 text-white font-semibold text-xs rounded-lg border border-blue-500/40 transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                    >
-                      <span className="block font-mono-num text-sm">+₹{inc.toFixed(2)} Cr</span>
-                      <span className="block text-[11px] opacity-80 font-mono-num">
-                        → {formatCr(target)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Custom Bid Form */}
-              <form onSubmit={handleCustomBidSubmit} className="flex flex-wrap sm:flex-nowrap gap-2.5">
-                <input
-                  type="number"
-                  step="0.05"
-                  min={minNextBid}
-                  max={me.remainingPurseCr}
-                  value={customBid}
-                  onChange={(e) => setCustomBid(e.target.value)}
-                  disabled={!canBid}
-                  placeholder={`Custom bid amount (min ₹${minNextBid.toFixed(2)} Cr)`}
-                  className="flex-1 px-3.5 py-2.5 bg-[#070B14] border border-slate-700 rounded-lg text-sm text-white font-mono-num placeholder:text-slate-500 disabled:opacity-50"
-                />
-                <button
-                  type="submit"
-                  disabled={!canBid || !customBid}
-                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#152036] hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-700 text-sm font-semibold rounded-lg cursor-pointer whitespace-nowrap"
-                >
-                  <Gavel className="w-4 h-4 text-amber-400" />
-                  Place Custom Bid
-                </button>
-              </form>
             </div>
 
             {/* Administrator Control Deck (Admin Only) */}

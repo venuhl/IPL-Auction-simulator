@@ -30,7 +30,8 @@ export function PlayerAvatar({
   size = 'md',
   showAttribution = false,
 }: PlayerAvatarProps) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const imgFailed = Boolean(player.imageUrl && failedUrl === player.imageUrl);
 
   const dims =
     size === 'sm'
@@ -38,7 +39,7 @@ export function PlayerAvatar({
       : size === 'lg'
         ? 'w-24 h-24 text-3xl'
         : size === 'stage'
-          ? 'w-36 h-36 sm:w-44 sm:h-44 text-5xl'
+          ? 'w-28 h-28 sm:w-36 sm:h-36 text-4xl'
           : 'w-12 h-12 text-base';
 
   const roleGradient: Record<PlayerRole, string> = {
@@ -61,7 +62,7 @@ export function PlayerAvatar({
             alt={`${player.fullName} — ${player.role}`}
             loading="lazy"
             referrerPolicy="no-referrer"
-            onError={() => setImgFailed(true)}
+            onError={() => setFailedUrl(player.imageUrl ?? null)}
             className="w-full h-full object-cover"
           />
         ) : (
