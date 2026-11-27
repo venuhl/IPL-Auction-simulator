@@ -4,6 +4,7 @@
  */
 
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { Heart } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MASTER_PLAYER_DATABASE } from '../shared/players';
 import type {
@@ -561,11 +562,30 @@ export default function App() {
           )}
         </main>
 
-        <footer className="border-t border-slate-800/80 bg-[#070B14] py-6 mt-12">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-            <div>IPL Auction Simulator · Real-Time Fantasy Cricket Auction Platform</div>
-            <div>
-              Simulated auction ratings & sample benchmarks are for entertainment and strategy analysis.
+        <footer className="border-t border-slate-800/80 bg-[#070B14] mt-10">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-center gap-4 text-center sm:text-left">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-2 text-sm font-semibold text-white">
+                <Heart className="w-4 h-4 text-rose-500 fill-rose-500 shrink-0" aria-hidden="true" />
+                <span>Made by Venuhl</span>
+              </div>
+              <p className="text-xs text-slate-400">
+                Developed in Karnataka · Promoting Wildlife &amp; Nature Conservation
+              </p>
+            </div>
+            <img
+              src="/assets/aistudio/Screenshot_2026-07-09_214739_597ccec7.png"
+              alt="Karnataka wildlife and nature conservation emblem featuring elephant, tiger, forest tree, bird, butterfly, and flowing river"
+              referrerPolicy="no-referrer"
+              className="h-16 sm:h-20 w-auto object-contain shrink-0 select-none"
+            />
+          </div>
+          <div className="border-t border-slate-800/70">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+              <div>IPL Auction Simulator · Real-Time Fantasy Cricket Auction Platform</div>
+              <div>
+                Simulated auction ratings & sample benchmarks are for entertainment and strategy analysis.
+              </div>
             </div>
           </div>
         </footer>
