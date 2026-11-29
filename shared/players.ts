@@ -1,3 +1,4 @@
+import { CSV_PLAYER_ROWS } from './csvPlayersData.ts';
 import type {
   AuctionRoundSet,
   Player,
@@ -670,9 +671,368 @@ const RAW_PLAYER_SEEDS: RawPlayerSeed[] = [
   },
 ];
 
-export const MASTER_PLAYER_DATABASE: Player[] = RAW_PLAYER_SEEDS.map(hydratePlayer);
+const OVERSEAS_COUNTRY_MAP: Record<string, string> = {
+  'dewald brevis': 'South Africa',
+  'jamie overton': 'England',
+  'matthew short': 'Australia',
+  'zak foulkes': 'New Zealand',
+  'dian forrester': 'South Africa',
+  'akeal hosein': 'West Indies',
+  'matt henry': 'New Zealand',
+  'nathan ellis': 'Australia',
+  'noor ahmad': 'Afghanistan',
+  'ben duckett': 'England',
+  'david miller': 'South Africa',
+  'pathum nissanka': 'Sri Lanka',
+  'tristan stubbs': 'South Africa',
+  'dushmantha chameera': 'Sri Lanka',
+  'kyle jamieson': 'New Zealand',
+  'lungi ngidi': 'South Africa',
+  'mitchell starc': 'Australia',
+  'jos buttler': 'England',
+  'tom banton': 'England',
+  'glenn phillips': 'New Zealand',
+  'jason holder': 'West Indies',
+  'rashid khan': 'Afghanistan',
+  'kagiso rabada': 'South Africa',
+  'luke wood': 'England',
+  'finn allen': 'New Zealand',
+  'rovman powell': 'West Indies',
+  'tim seifert': 'New Zealand',
+  'andre russell': 'West Indies',
+  'cameron green': 'Australia',
+  'rachin ravindra': 'New Zealand',
+  'sunil narine': 'West Indies',
+  'blessing muzarabani': 'Zimbabwe',
+  'matheesha pathirana': 'Sri Lanka',
+  'mustafizur rahman': 'Bangladesh',
+  'aiden markram': 'South Africa',
+  'josh inglis': 'Australia',
+  'matthew breetzke': 'South Africa',
+  'nicholas pooran': 'West Indies',
+  'mitchell marsh': 'Australia',
+  'wanindu hasaranga': 'Sri Lanka',
+  'anrich nortje': 'South Africa',
+  'quinton de kock': 'South Africa',
+  'ryan rickelton': 'South Africa',
+  'corbin bosch': 'South Africa',
+  'mitchell santner': 'New Zealand',
+  'sherfane rutherford': 'West Indies',
+  'will jacks': 'England',
+  'trent boult': 'New Zealand',
+  'am ghazanfar': 'Afghanistan',
+  'azmatullah omarzai': 'Afghanistan',
+  'cooper connolly': 'Australia',
+  'marco jansen': 'South Africa',
+  'marcus stoinis': 'Australia',
+  'mitchell owen': 'Australia',
+  'ben dwarshuis': 'Australia',
+  'lockie ferguson': 'New Zealand',
+  'xavier bartlett': 'Australia',
+  'donovan ferreira': 'South Africa',
+  'shimron hetmyer': 'West Indies',
+  'lhuan-dre pretorius': 'South Africa',
+  'dasun shanaka': 'Sri Lanka',
+  'sam curran': 'England',
+  'adam milne': 'New Zealand',
+  'jofra archer': 'England',
+  'kwena maphaka': 'South Africa',
+  'nandre burger': 'South Africa',
+  'jordan cox': 'England',
+  'phil salt': 'England',
+  'jacob bethell': 'England',
+  'romario shepherd': 'West Indies',
+  'tim david': 'Australia',
+  'jacob duffy': 'New Zealand',
+  'josh hazlewood': 'Australia',
+  'nuwan thushara': 'Sri Lanka',
+  'heinrich klaasen': 'South Africa',
+  'kamindu mendis': 'Sri Lanka',
+  'travis head': 'Australia',
+  'jack edwards': 'Australia',
+  'liam livingstone': 'England',
+  'pat cummins': 'Australia',
+  'brydon carse': 'England',
+  'eshan malinga': 'Sri Lanka',
+  'devon conway': 'New Zealand',
+  'jake fraser-mcgurk': 'Australia',
+  'steve smith': 'Australia',
+  'jamie smith': 'England',
+  'jonny bairstow': 'England',
+  'rahmanullah gurbaz': 'Afghanistan',
+  'sediqullah atal': 'Afghanistan',
+  'connor esterhuizen': 'South Africa',
+  'alzarri joseph': 'West Indies',
+  'gerald coetzee': 'South Africa',
+  'spencer johnson': 'Australia',
+  'maheesh theekshana': 'Sri Lanka',
+  'mujeeb ur rahman': 'Afghanistan',
+  'jhye richardson': 'Australia',
+  'waqar salamkheil': 'Afghanistan',
+  'daniel lawrence': 'England',
+  'daryl mitchell': 'New Zealand',
+  'michael bracewell': 'New Zealand',
+  'sean abbott': 'Australia',
+  'gus atkinson': 'England',
+  'wiaan mulder': 'South Africa',
+  'william sutherland': 'Australia',
+  'nathan smith': 'New Zealand',
+  'wahidullah zadran': 'Afghanistan',
+  'daniel lategan': 'South Africa',
+};
 
-export function getPlayerPoolByPreset(preset: PlayerPoolPreset): Player[] {
+const WICKETKEEPER_NAMES = new Set<string>([
+  'ms dhoni',
+  'sanju samson',
+  'kl rahul',
+  'rishabh pant',
+  'jos buttler',
+  'nicholas pooran',
+  'heinrich klaasen',
+  'ishan kishan',
+  'quinton de kock',
+  'dhruv jurel',
+  'jitesh sharma',
+  'phil salt',
+  'josh inglis',
+  'ryan rickelton',
+  'prabhsimran singh',
+  'abhishek porel',
+  'anuj rawat',
+  'kumar kushagra',
+  'rahmanullah gurbaz',
+  'jonny bairstow',
+  'jamie smith',
+  'tim seifert',
+  'ben duckett',
+  'tom banton',
+  'donovan ferreira',
+  'urvil patel',
+  'robin minz',
+  'k.s. bharat',
+  'vishnu vinod',
+  'luvnith sisodia',
+  'jordan cox',
+  'finn allen',
+  'devon conway',
+  'lhuan-dre pretorius',
+]);
+
+const MARQUEE_NAMES = new Set<string>([
+  'virat kohli',
+  'jasprit bumrah',
+  'suryakumar yadav',
+  'hardik pandya',
+  'rishabh pant',
+  'rashid khan',
+  'pat cummins',
+  'jos buttler',
+  'shreyas iyer',
+  'kl rahul',
+  'sunil narine',
+  'mitchell starc',
+  'ravindra jadeja',
+  'rohit sharma',
+  'ms dhoni',
+  'sanju samson',
+  'shubman gill',
+  'yashasvi jaiswal',
+  'travis head',
+  'heinrich klaasen',
+  'nicholas pooran',
+  'axar patel',
+  'arshdeep singh',
+  'andre russell',
+  'cameron green',
+  'varun chakaravarthy',
+  'jofra archer',
+  'ruturaj gaikwad',
+]);
+
+function deterministicHash(text: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+function buildGeneratedSeed(
+  index: number,
+  previousTeam: string,
+  fullName: string,
+  csvCategory: 'Batter' | 'All-Rounder' | 'Bowler' | 'Wicketkeeper',
+  status: 'Capped' | 'Uncapped',
+  explicitBasePriceCr: number | null,
+  existing?: RawPlayerSeed
+): RawPlayerSeed {
+  const key = fullName.toLowerCase();
+  const overseasCountry = OVERSEAS_COUNTRY_MAP[key];
+  const isOverseas = existing ? existing.isOverseas : Boolean(overseasCountry);
+  const country = overseasCountry ?? existing?.country ?? 'India';
+
+  const role: PlayerRole =
+    csvCategory === 'Wicketkeeper'
+      ? 'Wicketkeeper Batter'
+      : csvCategory === 'Batter' && WICKETKEEPER_NAMES.has(key)
+        ? 'Wicketkeeper Batter'
+        : csvCategory === 'All-Rounder'
+          ? 'All-Rounder'
+          : csvCategory === 'Bowler'
+            ? 'Bowler'
+            : 'Batter';
+
+  const isMarquee = MARQUEE_NAMES.has(key);
+  const category: PlayerCategory = isMarquee
+    ? 'Marquee Player'
+    : status === 'Capped'
+      ? isOverseas
+        ? 'Capped Overseas'
+        : 'Capped Indian'
+      : isOverseas
+        ? 'Uncapped Overseas'
+        : 'Uncapped Indian';
+
+  const resolvedPreviousTeam = previousTeam || existing?.previousTeam || 'Auction Pool';
+
+  const resolvedBasePriceCr =
+    explicitBasePriceCr !== null
+      ? explicitBasePriceCr
+      : isMarquee
+        ? 2.0
+        : existing
+          ? existing.basePriceCr
+          : status === 'Capped'
+            ? isOverseas
+              ? 1.5
+              : 1.0
+            : 0.3;
+
+  if (existing) {
+    return {
+      ...existing,
+      id: `p_${String(index + 1).padStart(3, '0')}`,
+      fullName,
+      country,
+      isOverseas,
+      category,
+      role,
+      basePriceCr: resolvedBasePriceCr,
+      previousTeam: resolvedPreviousTeam,
+    };
+  }
+
+  const h = deterministicHash(fullName);
+  const isCapped = status === 'Capped';
+  const performanceRating = isMarquee
+    ? 91 + (h % 6)
+    : isCapped
+      ? 81 + (h % 9)
+      : 72 + (h % 9);
+
+  const seasons = isCapped ? 3 + (h % 8) : 1 + (h % 3);
+  const matches = isCapped ? 18 + (h % 65) : 4 + (h % 18);
+
+  let bat: [number, number, number, number, number, number];
+  let bowl: [number, number, number, number, string];
+  const battingStyle = h % 3 === 0 ? 'Left-hand bat' : 'Right-hand bat';
+  let bowlingStyle = 'None';
+
+  if (role === 'Batter' || role === 'Wicketkeeper Batter') {
+    const avg = Number(((isCapped ? 26 : 20) + (h % 13) * 0.9).toFixed(1));
+    const sr = Number(((isCapped ? 130 : 124) + (h % 26)).toFixed(1));
+    const runs = Math.round(matches * avg * 0.85);
+    const fifties = Math.max(0, Math.floor(runs / 240));
+    const hundreds = runs > 1400 && h % 4 === 0 ? 1 : 0;
+    bat = [matches, runs, avg, sr, fifties, hundreds];
+    bowl = [matches, 0, 0, 0, '—'];
+    bowlingStyle = role === 'Wicketkeeper Batter' ? 'None' : h % 4 === 0 ? 'Right-arm offbreak' : 'None';
+  } else if (role === 'All-Rounder') {
+    const avg = Number(((isCapped ? 21 : 17) + (h % 11) * 0.8).toFixed(1));
+    const sr = Number(((isCapped ? 132 : 126) + (h % 24)).toFixed(1));
+    const runs = Math.round(matches * avg * 0.72);
+    const fifties = Math.max(0, Math.floor(runs / 320));
+    const wkts = Math.max(2, Math.round(matches * (isCapped ? 0.85 : 0.65)));
+    const econ = Number(((isCapped ? 7.6 : 8.1) + (h % 14) * 0.1).toFixed(1));
+    const bowlAvg = Number((22 + (h % 13)).toFixed(1));
+    bat = [matches, runs, avg, sr, fifties, 0];
+    bowl = [matches, wkts, econ, bowlAvg, `${2 + (h % 3)}/${16 + (h % 18)}`];
+    bowlingStyle =
+      h % 3 === 0
+        ? 'Slow left-arm orthodox'
+        : h % 3 === 1
+          ? 'Right-arm medium-fast'
+          : 'Right-arm offbreak';
+  } else {
+    const runs = Math.round(matches * (3 + (h % 6)));
+    const wkts = Math.max(4, Math.round(matches * (isCapped ? 1.15 : 0.85)));
+    const econ = Number(((isCapped ? 7.5 : 8.0) + (h % 15) * 0.1).toFixed(1));
+    const bowlAvg = Number((20.5 + (h % 13)).toFixed(1));
+    bat = [matches, runs, 8.5, 98.0, 0, 0];
+    bowl = [matches, wkts, econ, bowlAvg, `${3 + (h % 2)}/${14 + (h % 18)}`];
+    bowlingStyle =
+      h % 4 === 0
+        ? 'Left-arm fast-medium'
+        : h % 4 === 1
+          ? 'Right-arm fast'
+          : h % 4 === 2
+            ? 'Legbreak'
+            : 'Right-arm fast-medium';
+  }
+
+  return {
+    id: `p_${String(index + 1).padStart(3, '0')}`,
+    fullName,
+    country,
+    isOverseas,
+    category,
+    role,
+    battingStyle,
+    bowlingStyle,
+    basePriceCr: resolvedBasePriceCr,
+    previousTeam: resolvedPreviousTeam,
+    previousPriceCr: null,
+    iplExperienceSeasons: seasons,
+    performanceRating,
+    bat,
+    bowl,
+  };
+}
+
+const EXISTING_SEED_BY_NAME = new Map<string, RawPlayerSeed>(
+  RAW_PLAYER_SEEDS.map((s) => [s.fullName.toLowerCase(), s])
+);
+
+const ROUND_SORT_ORDER: Record<AuctionRoundSet, number> = {
+  Marquee: 0,
+  Batters: 1,
+  Wicketkeepers: 2,
+  'All-Rounders': 3,
+  Bowlers: 4,
+  Accelerated: 5,
+};
+
+export const MASTER_PLAYER_DATABASE: Player[] = CSV_PLAYER_ROWS.map(
+  ([prevTeam, fullName, csvCategory, status, explicitBp], idx) =>
+    hydratePlayer(
+      buildGeneratedSeed(
+        idx,
+        prevTeam,
+        fullName,
+        csvCategory,
+        status,
+        explicitBp,
+        EXISTING_SEED_BY_NAME.get(fullName.toLowerCase())
+      )
+    )
+).sort((a, b) => {
+  const setDiff = ROUND_SORT_ORDER[a.roundSet] - ROUND_SORT_ORDER[b.roundSet];
+  if (setDiff !== 0) return setDiff;
+  return b.performanceRating - a.performanceRating;
+});
+
+export function getPlayerPoolByPreset(preset: PlayerPoolPreset | string): Player[] {
   const cloned = MASTER_PLAYER_DATABASE.map((p) => ({
     ...p,
     battingStats: { ...p.battingStats },
@@ -683,23 +1043,23 @@ export function getPlayerPoolByPreset(preset: PlayerPoolPreset): Player[] {
     soldPriceCr: null,
   }));
 
-  if (preset === 'mega_96') {
+  if (preset === 'full_319' || preset === 'mega_96') {
     return cloned;
   }
 
   if (preset === 'express_48') {
-    const marquee = cloned.filter((p) => p.roundSet === 'Marquee').slice(0, 10);
-    const batters = cloned.filter((p) => p.roundSet === 'Batters').slice(0, 11);
-    const wks = cloned.filter((p) => p.roundSet === 'Wicketkeepers').slice(0, 7);
+    const marquee = cloned.filter((p) => p.roundSet === 'Marquee').slice(0, 12);
+    const batters = cloned.filter((p) => p.roundSet === 'Batters').slice(0, 10);
+    const wks = cloned.filter((p) => p.roundSet === 'Wicketkeepers').slice(0, 6);
     const ars = cloned.filter((p) => p.roundSet === 'All-Rounders').slice(0, 10);
     const bowlers = cloned.filter((p) => p.roundSet === 'Bowlers').slice(0, 10);
     return [...marquee, ...batters, ...wks, ...ars, ...bowlers];
   }
 
   // marquee_32
-  const marquee = cloned.filter((p) => p.roundSet === 'Marquee').slice(0, 8);
-  const batters = cloned.filter((p) => p.roundSet === 'Batters').slice(0, 7);
-  const wks = cloned.filter((p) => p.roundSet === 'Wicketkeepers').slice(0, 5);
+  const marquee = cloned.filter((p) => p.roundSet === 'Marquee').slice(0, 10);
+  const batters = cloned.filter((p) => p.roundSet === 'Batters').slice(0, 6);
+  const wks = cloned.filter((p) => p.roundSet === 'Wicketkeepers').slice(0, 4);
   const ars = cloned.filter((p) => p.roundSet === 'All-Rounders').slice(0, 6);
   const bowlers = cloned.filter((p) => p.roundSet === 'Bowlers').slice(0, 6);
   return [...marquee, ...batters, ...wks, ...ars, ...bowlers];
@@ -709,10 +1069,10 @@ export const POOL_PRESET_META: Record<
   PlayerPoolPreset,
   { label: string; count: number; description: string }
 > = {
-  mega_96: {
-    label: 'Mega Auction Full Pool (96 Players)',
-    count: 96,
-    description: 'Complete 96-player roster across Marquee, Capped/Uncapped Indian & Overseas sets.',
+  full_319: {
+    label: `Complete IPL Pool (${MASTER_PLAYER_DATABASE.length} Players)`,
+    count: MASTER_PLAYER_DATABASE.length,
+    description: `Full ${MASTER_PLAYER_DATABASE.length}-player auction roster across all 10 IPL franchises and uncapped/overseas sets with RTM eligibility.`,
   },
   express_48: {
     label: 'Express T20 Clash Pool (48 Players)',

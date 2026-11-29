@@ -10,6 +10,7 @@ import {
   Play,
   RotateCcw,
   ShieldAlert,
+  ShieldCheck,
   SkipForward,
   SlidersHorizontal,
   Timer,
@@ -40,6 +41,7 @@ interface LiveAuctionPageProps {
   liveAlert: { type: 'error' | 'outbid' | 'info'; message: string } | null;
   onDismissAlert: () => void;
   onPlaceBid: (amountCr: number) => void;
+  onUseRtm: (decision: 'match' | 'decline') => void;
   onAdminPause: () => void;
   onAdminResume: () => void;
   onAdminSkip: () => void;
@@ -58,6 +60,7 @@ export function LiveAuctionPage({
   liveAlert,
   onDismissAlert,
   onPlaceBid,
+  onUseRtm,
   onAdminPause,
   onAdminResume,
   onAdminSkip,
@@ -69,7 +72,6 @@ export function LiveAuctionPage({
 }: LiveAuctionPageProps) {
   const [subView, setSubView] = useState<'stage' | 'squads' | 'unsold'>('stage');
   const [nowMs, setNowMs] = useState(Date.now());
-  const [customBid, setCustomBid] = useState('');
 
   // Admin correction modal
   const [correctionOpen, setCorrectionOpen] = useState(false);
@@ -132,62 +134,71 @@ export function LiveAuctionPage({
       ? Math.max(0, room.timerEndsAt - adjustedNow)
       : 0;
 
+  const rtmRemainingMs = room.rtmPrompt
+    ? room.isPaused
+      ? room.pausedRemainingMs ?? 10000
+      : Math.max(0, room.rtmPrompt.expiresAt - adjustedNow)
+    : 0;
+
   // Declaratively play gavel, 3s bell, bid, outbid, and anti-snipe audio cues
   useAuctionRoomAudioCues({ room, remainingMs, liveAlert, playCue });
 
-  const isWarning = !room.isPaused && room.timerEndsAt !== null && remainingMs <= 3000 && remainingMs > 0;
+  const isWarning =
+    !room.isPaused &&
+    !room.rtmPrompt &&
+    room.timerEndsAt !== null &&
+    remainingMs <= 3000 &&
+    remainingMs > 0;
   const antiSnipeRecent =
     room.antiSnipeTriggeredAt !== null && adjustedNow - room.antiSnipeTriggeredAt < 2800;
 
-  // Bid eligibility checks (client UX mirror of server-authoritative rules)
+  // Bid eligibility checks (client UX mirror of server-authoritative single standardized bid rules)
   const hasBidYet = room.currentHighestBidderId !== null;
-  const minNextBid = currentPlayer
+  const standardBidAmount = currentPlayer
     ? hasBidYet
       ? Math.round((room.currentBidCr + room.settings.minIncrementCr) * 100) / 100
       : currentPlayer.basePriceCr
     : 0;
 
+  const rtmEligibleParticipant = useMemo(() => {
+    if (!currentPlayer || !currentPlayer.previousTeam) return null;
+    return (
+      room.participants.find(
+        (p) =>
+          p.teamCode.toUpperCase() === currentPlayer.previousTeam.toUpperCase() &&
+          p.rtmCardsRemaining > 0
+      ) ?? null
+    );
+  }, [currentPlayer, room.participants]);
+
   const isLeading = room.currentHighestBidderId === me.participantId;
   const squadFull = me.squad.length >= room.settings.maxSquadSize;
   const overseasFull =
     Boolean(currentPlayer?.isOverseas) && me.overseasCount >= room.settings.maxOverseas;
-  const insufficientPurse = minNextBid > me.remainingPurseCr + 0.001;
+  const insufficientPurse = standardBidAmount > me.remainingPurseCr + 0.001;
   const timerExpired = !room.isPaused && room.timerEndsAt !== null && remainingMs <= 0;
 
   const bidDisabledReason = !currentPlayer
     ? 'Waiting for next player'
-    : room.resolutionBanner
-      ? 'Lot resolving...'
-      : room.isPaused
-        ? 'Auction paused by administrator'
-        : timerExpired
-          ? 'Timer expired'
-          : isLeading
-            ? 'You hold the highest bid'
-            : squadFull
-              ? `Squad full (${me.squad.length}/${room.settings.maxSquadSize})`
-              : overseasFull
-                ? `Overseas limit reached (${me.overseasCount}/${room.settings.maxOverseas})`
-                : insufficientPurse
-                  ? `Insufficient purse (${formatCr(me.remainingPurseCr)} left)`
-                  : null;
+    : room.rtmPrompt
+      ? `Right to Match (RTM) decision open for ${room.rtmPrompt.rtmTeamName}`
+      : room.resolutionBanner
+        ? 'Lot resolving...'
+        : room.isPaused
+          ? 'Auction paused by administrator'
+          : timerExpired
+            ? 'Timer expired'
+            : isLeading
+              ? 'You hold the highest bid'
+              : squadFull
+                ? `Squad full (${me.squad.length}/${room.settings.maxSquadSize})`
+                : overseasFull
+                  ? `Overseas limit reached (${me.overseasCount}/${room.settings.maxOverseas})`
+                  : insufficientPurse
+                    ? `Insufficient purse (${formatCr(me.remainingPurseCr)} left)`
+                    : null;
 
   const canBid = bidDisabledReason === null;
-
-  const handleQuickIncrement = (delta: number) => {
-    if (!currentPlayer) return;
-    const base = hasBidYet ? room.currentBidCr : currentPlayer.basePriceCr - delta;
-    const next = Math.max(minNextBid, Math.round((base + delta) * 100) / 100);
-    onPlaceBid(next);
-  };
-
-  const handleCustomBidSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const val = Number(customBid);
-    if (!Number.isFinite(val) || val <= 0) return;
-    onPlaceBid(val);
-    setCustomBid('');
-  };
 
   const handleRequestScout = async () => {
     if (!currentPlayer) return;
@@ -487,14 +498,90 @@ export function LiveAuctionPage({
                 <div className="absolute inset-0 bg-gradient-to-t from-[#0B1220] via-[#0B1220]/75 to-[#0B1220]/50" />
               </div>
 
+              {/* Live Right to Match (RTM) Decision Overlay */}
+              {room.rtmPrompt && !room.resolutionBanner && (
+                <div className="absolute inset-0 z-20 bg-[#070B14]/92 backdrop-blur-md flex flex-col items-center justify-center p-6 sm:p-8 text-center">
+                  <div className="inline-flex items-center gap-2 text-xs font-bold tracking-widest uppercase text-amber-400">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Right to Match (RTM) Option</span>
+                  </div>
+                  <div className="mt-2 font-display text-3xl sm:text-5xl font-bold text-white">
+                    {room.rtmPrompt.playerName}
+                  </div>
+                  <p className="mt-2 text-sm text-slate-300 max-w-lg">
+                    <strong className="text-white">{room.rtmPrompt.winningTeamName}</strong> holds the winning bid of{' '}
+                    <strong className="font-mono-num text-amber-400">
+                      {formatCr(room.rtmPrompt.matchedPriceCr)}
+                    </strong>
+                    . Does <strong className="text-white">{room.rtmPrompt.rtmTeamName}</strong> want to exercise an RTM card to retain this player?
+                  </p>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+                    <div className="flex items-center gap-2.5 px-4 py-2 bg-[#0E1626] border border-slate-700 rounded-xl">
+                      <FranchiseBadge
+                        code={room.rtmPrompt.rtmTeamCode}
+                        primaryColor={room.rtmPrompt.rtmTeamColor}
+                        size="sm"
+                      />
+                      <div className="text-left text-xs">
+                        <div className="font-semibold text-white">{room.rtmPrompt.rtmTeamName}</div>
+                        <div className="font-mono-num text-amber-400">
+                          {room.rtmPrompt.rtmCardsRemaining} RTM Card{room.rtmPrompt.rtmCardsRemaining === 1 ? '' : 's'} Remaining
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="px-4 py-2 bg-[#0E1626] border border-amber-500/50 rounded-xl text-center min-w-[100px]">
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        {room.isPaused ? 'PAUSED' : 'RTM TIMER'}
+                      </div>
+                      <div className="font-mono-num text-2xl font-bold text-amber-400">
+                        {formatCountdown(rtmRemainingMs)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {room.rtmPrompt.rtmParticipantId === me.participantId ? (
+                    <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        disabled={room.isPaused}
+                        onClick={() => onUseRtm('match')}
+                        className="inline-flex items-center gap-2 px-5 py-3 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-bold text-sm rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
+                        <span>Use RTM Card · Match {formatCr(room.rtmPrompt.matchedPriceCr)}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={room.isPaused}
+                        onClick={() => onUseRtm('decline')}
+                        className="inline-flex items-center gap-2 px-5 py-3 bg-[#152036] hover:bg-slate-700 disabled:opacity-50 text-slate-200 border border-slate-600 font-semibold text-sm rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+                      >
+                        Decline RTM
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="mt-5 text-xs font-medium text-blue-300">
+                      Waiting for {room.rtmPrompt.rtmTeamName} to accept or decline the RTM match...
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Dramatic SOLD / UNSOLD Overlay */}
               {room.resolutionBanner && (
                 <div className="absolute inset-0 z-20 bg-[#070B14]/90 backdrop-blur-md flex flex-col items-center justify-center p-8 text-center animate-gavel">
                   {room.resolutionBanner.type === 'SOLD' ? (
                     <>
-                      <div className="font-display text-6xl sm:text-7xl font-bold tracking-wider text-amber-400">
-                        SOLD!
+                      <div className="font-display text-5xl sm:text-7xl font-bold tracking-wider text-amber-400">
+                        {room.resolutionBanner.viaRtm ? 'SOLD VIA RTM!' : 'SOLD!'}
                       </div>
+                      {room.resolutionBanner.viaRtm && (
+                        <div className="mt-1 text-xs font-semibold uppercase tracking-widest text-blue-300">
+                          Retained with Right to Match Card
+                        </div>
+                      )}
                       <div className="mt-2 font-display text-3xl sm:text-4xl font-bold text-white">
                         {room.resolutionBanner.playerName}
                       </div>
@@ -572,6 +659,14 @@ export function LiveAuctionPage({
                           )}
                           <span className="mx-2 text-slate-600" aria-hidden="true">·</span>
                           <span>Base Price: <strong className="font-mono-num text-white">{formatCr(currentPlayer.basePriceCr)}</strong></span>
+                          {rtmEligibleParticipant && (
+                            <>
+                              <span className="mx-2 text-slate-600" aria-hidden="true">·</span>
+                              <span className="text-blue-300 font-semibold">
+                                RTM Eligible: {rtmEligibleParticipant.teamCode} ({rtmEligibleParticipant.rtmCardsRemaining} left)
+                              </span>
+                            </>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -659,55 +754,29 @@ export function LiveAuctionPage({
                     </div>
                   </div>
 
-                  {/* Direct Bidding Actions — Immediately Below Current Bid & Player Stats */}
-                  <div className="space-y-3 pt-1">
-                    {/* Primary Quick Bid (aligned under Opening Base Price) + Quick Increments */}
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                      <button
-                        type="button"
-                        disabled={!canBid}
-                        onClick={() => onPlaceBid(minNextBid)}
-                        className="sm:col-span-4 py-3 px-4 bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center justify-between gap-2 whitespace-nowrap"
-                      >
-                        <span className="inline-flex items-center gap-2 text-sm font-bold">
-                          <Gavel className="w-4 h-4 shrink-0" />
-                          <span>{hasBidYet ? 'Quick Bid' : 'Place Bid'}</span>
+                  {/* Single Standardized Bid Action — Immediately Below Current Bid & Player Stats */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-1 items-stretch">
+                    <button
+                      type="button"
+                      disabled={!canBid}
+                      onClick={() => onPlaceBid(standardBidAmount)}
+                      className="sm:col-span-5 py-3.5 px-4 bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-bold rounded-xl transition-colors cursor-pointer disabled:cursor-not-allowed flex items-center justify-between gap-3 whitespace-nowrap"
+                    >
+                      <span className="inline-flex items-center gap-2 text-sm font-bold">
+                        <Gavel className="w-4 h-4 shrink-0" />
+                        <span>
+                          {hasBidYet
+                            ? `Bid (+₹${room.settings.minIncrementCr.toFixed(2)} Cr)`
+                            : 'Place Bid'}
                         </span>
-                        <span className="font-mono-num text-lg font-extrabold">
-                          {formatCr(minNextBid)}
-                        </span>
-                      </button>
+                      </span>
+                      <span className="font-mono-num text-lg font-extrabold">
+                        {formatCr(standardBidAmount)}
+                      </span>
+                    </button>
 
-                      <div className="sm:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {[0.25, 0.5, 1.0, 2.0].map((inc) => {
-                          const target = hasBidYet
-                            ? Math.round((room.currentBidCr + inc) * 100) / 100
-                            : Math.max(minNextBid, Math.round((minNextBid + inc) * 100) / 100);
-                          const disabled =
-                            !canBid ||
-                            target < minNextBid - 0.001 ||
-                            target > me.remainingPurseCr + 0.001;
-                          return (
-                            <button
-                              key={inc}
-                              type="button"
-                              disabled={disabled}
-                              onClick={() => handleQuickIncrement(inc)}
-                              className="py-2 px-2.5 bg-blue-600 hover:bg-blue-500 disabled:bg-[#070B14]/90 disabled:text-slate-600 disabled:border-slate-800 text-white font-semibold text-xs rounded-xl border border-blue-500/40 transition-colors cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
-                            >
-                              <span className="block font-mono-num text-sm">+₹{inc.toFixed(2)} Cr</span>
-                              <span className="block text-[11px] opacity-80 font-mono-num">
-                                → {formatCr(target)}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Inline Franchise Purse Status + Custom Bid Bar */}
-                    <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pt-2.5 border-t border-slate-800/80">
-                      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <div className="sm:col-span-7 bg-[#070B14]/85 border border-slate-800 rounded-xl px-4 py-2.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
                         <FranchiseBadge
                           code={me.teamCode}
                           primaryColor={me.primaryColor}
@@ -715,8 +784,8 @@ export function LiveAuctionPage({
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-semibold text-white">{me.teamName}</span>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                            <span className="font-semibold text-white truncate">{me.teamName}</span>
                             <span className="text-slate-600" aria-hidden="true">·</span>
                             <span className="font-mono-num text-slate-300">
                               Purse <strong className="text-amber-400">{formatCr(me.remainingPurseCr)}</strong>
@@ -725,8 +794,12 @@ export function LiveAuctionPage({
                             <span className="font-mono-num text-slate-400">
                               Squad {me.squad.length}/{room.settings.maxSquadSize} · OS {me.overseasCount}/{room.settings.maxOverseas}
                             </span>
+                            <span className="text-slate-600" aria-hidden="true">·</span>
+                            <span className="font-mono-num text-blue-300 font-semibold">
+                              RTM {me.rtmCardsRemaining}/{me.rtmCardsTotal}
+                            </span>
                           </div>
-                          {bidDisabledReason && (
+                          {bidDisabledReason ? (
                             <div className="mt-0.5 inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
                               {isLeading ? (
                                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -735,31 +808,13 @@ export function LiveAuctionPage({
                               )}
                               <span>{bidDisabledReason}</span>
                             </div>
+                          ) : (
+                            <div className="mt-0.5 text-[11px] text-slate-400 font-mono-num">
+                              Standardized bid increment: +₹{room.settings.minIncrementCr.toFixed(2)} Cr per bid
+                            </div>
                           )}
                         </div>
                       </div>
-
-                      <form onSubmit={handleCustomBidSubmit} className="flex items-center gap-2 shrink-0">
-                        <input
-                          type="number"
-                          step="0.05"
-                          min={minNextBid}
-                          max={me.remainingPurseCr}
-                          value={customBid}
-                          onChange={(e) => setCustomBid(e.target.value)}
-                          disabled={!canBid}
-                          placeholder={`Custom (min ₹${minNextBid.toFixed(2)})`}
-                          className="w-44 sm:w-48 px-3 py-2 bg-[#070B14]/90 border border-slate-700 rounded-lg text-xs text-white font-mono-num placeholder:text-slate-500 disabled:opacity-50"
-                        />
-                        <button
-                          type="submit"
-                          disabled={!canBid || !customBid}
-                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#152036] hover:bg-slate-700 disabled:opacity-40 text-white border border-slate-700 text-xs font-semibold rounded-lg cursor-pointer disabled:cursor-not-allowed whitespace-nowrap shrink-0"
-                        >
-                          <Gavel className="w-3.5 h-3.5 text-amber-400" />
-                          Custom Bid
-                        </button>
-                      </form>
                     </div>
                   </div>
 
@@ -914,7 +969,8 @@ export function LiveAuctionPage({
                             {isCurrentLeader ? ' (Leading)' : ''}
                           </div>
                           <div className="text-[11px] text-slate-400 font-mono-num">
-                            {p.squad.length}/{room.settings.maxSquadSize} plyrs · {p.overseasCount}/{room.settings.maxOverseas} OS
+                            {p.squad.length}/{room.settings.maxSquadSize} plyrs · {p.overseasCount}/{room.settings.maxOverseas} OS ·{' '}
+                            <span className="text-blue-300">{p.rtmCardsRemaining} RTM</span>
                           </div>
                         </div>
                       </div>
@@ -939,13 +995,15 @@ export function LiveAuctionPage({
                       className={
                         ev.eventType === 'sold'
                           ? 'text-emerald-300 font-semibold'
-                          : ev.eventType === 'unsold'
-                            ? 'text-slate-400'
-                            : ev.eventType === 'admin_action'
-                              ? 'text-amber-300 font-medium'
-                              : ev.eventType === 'bid'
-                                ? 'text-slate-100'
-                                : 'text-blue-300'
+                          : ev.eventType === 'rtm'
+                            ? 'text-amber-300 font-semibold'
+                            : ev.eventType === 'unsold'
+                              ? 'text-slate-400'
+                              : ev.eventType === 'admin_action'
+                                ? 'text-amber-300 font-medium'
+                                : ev.eventType === 'bid'
+                                  ? 'text-slate-100'
+                                  : 'text-blue-300'
                       }
                     >
                       {ev.message}

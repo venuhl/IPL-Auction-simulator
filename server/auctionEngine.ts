@@ -25,6 +25,7 @@ interface InternalRoom {
   bidTimestamps: Map<string, number[]>; // Rate limiting per participant
   resolutionTimer: ReturnType<typeof setTimeout> | null;
   botBidTimer: ReturnType<typeof setTimeout> | null;
+  rtmBotTimer: ReturnType<typeof setTimeout> | null;
   lastBotEvaluatedBidKey: string;
 }
 
@@ -177,7 +178,7 @@ class AuctionEngine {
     const maxOverseas = Math.max(0, Math.min(12, Math.round(Number(input.maxOverseas ?? 8))));
     const maxParticipants = Math.max(2, Math.min(12, Math.round(Number(input.maxParticipants ?? 10))));
     const finalizationSeconds = Math.max(30, Math.min(900, Math.round(Number(input.finalizationSeconds ?? 300))));
-    const poolPreset: PlayerPoolPreset = input.poolPreset ?? 'mega_96';
+    const poolPreset: PlayerPoolPreset = input.poolPreset ?? 'full_319';
     const playerOrderMode: PlayerOrderMode = input.playerOrderMode ?? 'sets_ordered';
 
     const cleanPassword = (input.password ?? '').trim();
@@ -201,6 +202,7 @@ class AuctionEngine {
       allowDuplicateTeams: input.allowDuplicateTeams ?? false,
       playerOrderMode,
       hasPassword: Boolean(hashed),
+      rtmCardsPerTeam: 2,
     };
 
     const adminParticipant: Participant = {
@@ -220,6 +222,8 @@ class AuctionEngine {
       remainingPurseCr: settings.startingPurseCr,
       spentCr: 0,
       overseasCount: 0,
+      rtmCardsTotal: settings.rtmCardsPerTeam,
+      rtmCardsRemaining: settings.rtmCardsPerTeam,
       squad: [],
       joinedAt: Date.now(),
     };
@@ -250,6 +254,7 @@ class AuctionEngine {
       pausedRemainingMs: null,
       antiSnipeTriggeredAt: null,
       finalizationEndsAt: null,
+      rtmPrompt: null,
       resolutionBanner: null,
       bidHistory: [],
       events: [
@@ -286,6 +291,7 @@ class AuctionEngine {
       bidTimestamps: new Map(),
       resolutionTimer: null,
       botBidTimer: null,
+      rtmBotTimer: null,
       lastBotEvaluatedBidKey: '',
     };
 
@@ -342,6 +348,8 @@ class AuctionEngine {
         remainingPurseCr: internal.state.settings.startingPurseCr,
         spentCr: 0,
         overseasCount: 0,
+        rtmCardsTotal: internal.state.settings.rtmCardsPerTeam,
+        rtmCardsRemaining: internal.state.settings.rtmCardsPerTeam,
         squad: [],
         joinedAt: Date.now() + idx + 1,
       });
@@ -426,6 +434,8 @@ class AuctionEngine {
       remainingPurseCr: state.settings.startingPurseCr,
       spentCr: 0,
       overseasCount: 0,
+      rtmCardsTotal: state.settings.rtmCardsPerTeam,
+      rtmCardsRemaining: state.settings.rtmCardsPerTeam,
       squad: [],
       joinedAt: Date.now(),
     };
@@ -639,6 +649,9 @@ class AuctionEngine {
     if (state.isPaused) {
       return reject('Auction is currently paused by the administrator.');
     }
+    if (state.rtmPrompt) {
+      return reject('Right to Match (RTM) decision in progress. Please wait.');
+    }
     if (state.resolutionBanner) {
       return reject('Current lot is resolving. Please wait for the next player.');
     }
@@ -691,14 +704,14 @@ class AuctionEngine {
       return reject('Invalid bid amount.');
     }
 
-    const minRequired =
+    const standardBidCr =
       state.currentHighestBidderId === null
         ? currentPlayer.basePriceCr
         : roundCr(state.currentBidCr + state.settings.minIncrementCr);
 
-    if (amountCr < minRequired - 0.001) {
+    if (Math.abs(amountCr - standardBidCr) > 0.001) {
       return reject(
-        `Bid must be at least ₹${minRequired.toFixed(2)} Cr (minimum increment ₹${state.settings.minIncrementCr.toFixed(2)} Cr).`
+        `Bid must match the standardized bid amount of ₹${standardBidCr.toFixed(2)} Cr.`
       );
     }
 
@@ -776,15 +789,51 @@ class AuctionEngine {
     this.scheduleDemoBotEvaluation(internal);
   }
 
+  public handleRtmDecision(
+    roomCode: string,
+    participantId: string,
+    decision: 'match' | 'decline',
+    ws?: WebSocket
+  ): void {
+    const internal = this.requireRoom(roomCode);
+    const { state } = internal;
+
+    const reject = (reason: string) => {
+      if (ws) {
+        this.sendToSocket(ws, { type: 'error', message: reason });
+      }
+    };
+
+    if (state.phase !== 'live' || !state.rtmPrompt) {
+      return reject('No active Right to Match (RTM) window.');
+    }
+    if (state.isPaused) {
+      return reject('Auction is currently paused by the administrator.');
+    }
+    if (state.rtmPrompt.rtmParticipantId !== participantId) {
+      return reject(`Only ${state.rtmPrompt.rtmTeamName} can respond to this RTM card prompt.`);
+    }
+
+    this.resolveRtmDecision(internal, decision, false);
+  }
+
   public pauseAuction(roomCode: string, participantId: string): void {
     const internal = this.requireRoom(roomCode);
     this.requireAdmin(internal, participantId);
     if (internal.state.phase !== 'live' || internal.state.isPaused) return;
     internal.state.isPaused = true;
-    internal.state.pausedRemainingMs = internal.state.timerEndsAt
-      ? Math.max(1000, internal.state.timerEndsAt - Date.now())
-      : internal.state.settings.timerSeconds * 1000;
-    internal.state.timerEndsAt = null;
+    if (internal.state.rtmPrompt) {
+      internal.state.pausedRemainingMs = Math.max(
+        1000,
+        internal.state.rtmPrompt.expiresAt - Date.now()
+      );
+      this.clearRtmBotTimer(internal);
+    } else {
+      internal.state.pausedRemainingMs = internal.state.timerEndsAt
+        ? Math.max(1000, internal.state.timerEndsAt - Date.now())
+        : internal.state.settings.timerSeconds * 1000;
+      internal.state.timerEndsAt = null;
+    }
     this.clearBotTimer(internal);
     this.pushEvent(internal, {
       eventType: 'admin_action',
@@ -800,8 +849,21 @@ class AuctionEngine {
     if (internal.state.phase !== 'live' || !internal.state.isPaused) return;
     internal.state.isPaused = false;
     const ms = internal.state.pausedRemainingMs ?? internal.state.settings.timerSeconds * 1000;
-    internal.state.timerEndsAt = Date.now() + ms;
     internal.state.pausedRemainingMs = null;
+
+    if (internal.state.rtmPrompt) {
+      internal.state.rtmPrompt.expiresAt = Date.now() + ms;
+      this.pushEvent(internal, {
+        eventType: 'admin_action',
+        message: `Auction resumed by administrator (${internal.state.adminName}).`,
+        actorName: internal.state.adminName,
+      });
+      this.broadcastState(internal);
+      this.scheduleBotRtmDecision(internal);
+      return;
+    }
+
+    internal.state.timerEndsAt = Date.now() + ms;
     this.pushEvent(internal, {
       eventType: 'admin_action',
       message: `Auction resumed by administrator (${internal.state.adminName}).`,
@@ -815,6 +877,10 @@ class AuctionEngine {
     const internal = this.requireRoom(roomCode);
     this.requireAdmin(internal, participantId);
     if (internal.state.phase !== 'live') return;
+    if (internal.state.rtmPrompt) {
+      this.resolveRtmDecision(internal, 'decline', false);
+      return;
+    }
     const current = internal.state.playerPool[internal.state.currentPlayerIndex];
     if (!current) return;
     if (internal.state.currentHighestBidderId) {
@@ -909,6 +975,7 @@ class AuctionEngine {
     if (internal.state.phase !== 'live') return;
 
     this.clearTimers(internal);
+    internal.state.rtmPrompt = null;
     const current = internal.state.playerPool[internal.state.currentPlayerIndex];
     if (current && current.status === 'live') {
       current.status = 'unsold';
@@ -922,6 +989,7 @@ class AuctionEngine {
     if (!internal.state.isDemo || internal.state.phase !== 'live') return;
 
     this.clearTimers(internal);
+    internal.state.rtmPrompt = null;
     const { state } = internal;
 
     // Quickly simulate remaining players across all teams respecting purse, squad cap & overseas cap
@@ -1184,6 +1252,14 @@ class AuctionEngine {
       if (
         state.phase === 'live' &&
         !state.isPaused &&
+        state.rtmPrompt &&
+        now >= state.rtmPrompt.expiresAt
+      ) {
+        this.resolveRtmDecision(internal, 'decline', true);
+      } else if (
+        state.phase === 'live' &&
+        !state.isPaused &&
+        !state.rtmPrompt &&
         !state.resolutionBanner &&
         state.timerEndsAt &&
         now >= state.timerEndsAt
@@ -1203,6 +1279,7 @@ class AuctionEngine {
 
   private resolveCurrentPlayer(internal: InternalRoom): void {
     this.clearBotTimer(internal);
+    this.clearRtmBotTimer(internal);
     const { state } = internal;
     const current = state.playerPool[state.currentPlayerIndex];
     if (!current || current.status !== 'live') return;
@@ -1215,39 +1292,199 @@ class AuctionEngine {
         (p) => p.participantId === state.currentHighestBidderId
       );
       if (winner) {
-        this.assignPlayerToParticipant(winner, current, state.currentBidCr, false);
-        state.resolutionBanner = {
-          type: 'SOLD',
-          playerId: current.id,
-          playerName: current.fullName,
-          role: current.role,
-          teamName: winner.teamName,
-          teamCode: winner.teamCode,
-          teamColor: winner.primaryColor,
-          priceCr: state.currentBidCr,
-          resolvedAt: now,
-        };
-        this.pushEvent(internal, {
-          eventType: 'sold',
-          message: `SOLD! ${current.fullName} sold to ${winner.teamName} for ₹${state.currentBidCr.toFixed(2)} Cr. (${winner.teamCode} has ₹${winner.remainingPurseCr.toFixed(2)} Cr remaining)`,
-          amountCr: state.currentBidCr,
-          playerName: current.fullName,
-          teamName: winner.teamName,
-        });
+        // Check if another franchise in the room holds Right to Match (RTM) eligibility
+        const rtmHolder = state.participants.find(
+          (p) =>
+            p.participantId !== winner.participantId &&
+            current.previousTeam &&
+            p.teamCode.toUpperCase() === current.previousTeam.toUpperCase() &&
+            p.rtmCardsRemaining > 0 &&
+            p.remainingPurseCr >= state.currentBidCr - 0.001 &&
+            p.squad.length < state.settings.maxSquadSize &&
+            (!current.isOverseas || p.overseasCount < state.settings.maxOverseas)
+        );
+
+        if (rtmHolder) {
+          state.rtmPrompt = {
+            playerId: current.id,
+            playerName: current.fullName,
+            playerRole: current.role,
+            winningBidderId: winner.participantId,
+            winningTeamName: winner.teamName,
+            winningTeamCode: winner.teamCode,
+            winningTeamColor: winner.primaryColor,
+            matchedPriceCr: state.currentBidCr,
+            rtmParticipantId: rtmHolder.participantId,
+            rtmTeamName: rtmHolder.teamName,
+            rtmTeamCode: rtmHolder.teamCode,
+            rtmTeamColor: rtmHolder.primaryColor,
+            rtmCardsRemaining: rtmHolder.rtmCardsRemaining,
+            expiresAt: now + 10000,
+          };
+          this.pushEvent(internal, {
+            eventType: 'rtm',
+            message: `RTM OPTION: ${rtmHolder.teamName} (${rtmHolder.rtmCardsRemaining}/${rtmHolder.rtmCardsTotal} RTM left) has 10s to match ${winner.teamName}'s ₹${state.currentBidCr.toFixed(2)} Cr bid for ${current.fullName}.`,
+            amountCr: state.currentBidCr,
+            playerName: current.fullName,
+            teamName: rtmHolder.teamName,
+          });
+          state.updatedAt = now;
+          this.broadcastState(internal);
+          this.scheduleBotRtmDecision(internal);
+          return;
+        }
+
+        this.finalizeSale(internal, winner, current, state.currentBidCr, false);
+        return;
       }
-    } else {
-      current.status = 'unsold';
-      state.resolutionBanner = {
-        type: 'UNSOLD',
-        playerId: current.id,
-        playerName: current.fullName,
-        role: current.role,
-        resolvedAt: now,
-      };
+    }
+
+    current.status = 'unsold';
+    state.resolutionBanner = {
+      type: 'UNSOLD',
+      playerId: current.id,
+      playerName: current.fullName,
+      role: current.role,
+      resolvedAt: now,
+    };
+    this.pushEvent(internal, {
+      eventType: 'unsold',
+      message: `${current.fullName} went UNSOLD at base price ₹${current.basePriceCr.toFixed(2)} Cr.`,
+      playerName: current.fullName,
+    });
+
+    this.recomputeSummaryStats(state);
+    state.updatedAt = now;
+    this.broadcastState(internal);
+
+    internal.resolutionTimer = setTimeout(() => {
+      internal.resolutionTimer = null;
+      internal.state.resolutionBanner = null;
+      this.advanceToNextPlayer(internal);
+    }, 3000);
+  }
+
+  private scheduleBotRtmDecision(internal: InternalRoom): void {
+    this.clearRtmBotTimer(internal);
+    const { state } = internal;
+    const prompt = state.rtmPrompt;
+    if (!prompt || state.phase !== 'live' || state.isPaused) return;
+
+    const rtmHolder = state.participants.find(
+      (p) => p.participantId === prompt.rtmParticipantId
+    );
+    if (!rtmHolder || !rtmHolder.isBot) return;
+
+    const current = state.playerPool[state.currentPlayerIndex];
+    if (!current || current.id !== prompt.playerId) return;
+
+    const delayMs = crypto.randomInt(2000, 3200);
+    internal.rtmBotTimer = setTimeout(() => {
+      internal.rtmBotTimer = null;
+      if (state.phase !== 'live' || state.isPaused || !state.rtmPrompt) return;
+      if (state.rtmPrompt.playerId !== current.id) return;
+
+      const marketVal = this.estimatePlayerMarketValue(current, state.settings.startingPurseCr);
+      const slotsReserve = Math.max(0, state.settings.minSquadSize - rtmHolder.squad.length - 1) * 0.5;
+      const affordable = prompt.matchedPriceCr <= rtmHolder.remainingPurseCr - slotsReserve;
+      const shouldMatch = affordable && prompt.matchedPriceCr <= marketVal * 1.12;
+
+      this.resolveRtmDecision(internal, shouldMatch ? 'match' : 'decline', false);
+    }, delayMs);
+  }
+
+  private resolveRtmDecision(
+    internal: InternalRoom,
+    decision: 'match' | 'decline',
+    timedOut = false
+  ): void {
+    this.clearRtmBotTimer(internal);
+    const { state } = internal;
+    const prompt = state.rtmPrompt;
+    if (!prompt) return;
+
+    state.rtmPrompt = null;
+
+    const current = state.playerPool.find((p) => p.id === prompt.playerId);
+    const originalWinner = state.participants.find(
+      (p) => p.participantId === prompt.winningBidderId
+    );
+    const rtmHolder = state.participants.find(
+      (p) => p.participantId === prompt.rtmParticipantId
+    );
+
+    if (!current || !originalWinner) {
+      this.advanceToNextPlayer(internal);
+      return;
+    }
+
+    const canExerciseRtm =
+      decision === 'match' &&
+      rtmHolder &&
+      rtmHolder.rtmCardsRemaining > 0 &&
+      rtmHolder.remainingPurseCr >= prompt.matchedPriceCr - 0.001 &&
+      rtmHolder.squad.length < state.settings.maxSquadSize &&
+      (!current.isOverseas || rtmHolder.overseasCount < state.settings.maxOverseas);
+
+    if (canExerciseRtm && rtmHolder) {
+      rtmHolder.rtmCardsRemaining = Math.max(0, rtmHolder.rtmCardsRemaining - 1);
+      this.finalizeSale(internal, rtmHolder, current, prompt.matchedPriceCr, true);
+      return;
+    }
+
+    if (rtmHolder) {
       this.pushEvent(internal, {
-        eventType: 'unsold',
-        message: `${current.fullName} went UNSOLD at base price ₹${current.basePriceCr.toFixed(2)} Cr.`,
+        eventType: 'rtm',
+        message: timedOut
+          ? `${rtmHolder.teamName} RTM window expired — ${current.fullName} goes to ${originalWinner.teamName} for ₹${prompt.matchedPriceCr.toFixed(2)} Cr.`
+          : `${rtmHolder.teamName} declined RTM for ${current.fullName}.`,
         playerName: current.fullName,
+        teamName: rtmHolder.teamName,
+      });
+    }
+
+    this.finalizeSale(internal, originalWinner, current, prompt.matchedPriceCr, false);
+  }
+
+  private finalizeSale(
+    internal: InternalRoom,
+    buyer: Participant,
+    player: Player,
+    priceCr: number,
+    viaRtm: boolean
+  ): void {
+    const { state } = internal;
+    const now = Date.now();
+    this.assignPlayerToParticipant(buyer, player, priceCr, false, viaRtm);
+
+    state.resolutionBanner = {
+      type: 'SOLD',
+      playerId: player.id,
+      playerName: player.fullName,
+      role: player.role,
+      teamName: buyer.teamName,
+      teamCode: buyer.teamCode,
+      teamColor: buyer.primaryColor,
+      priceCr,
+      viaRtm,
+      resolvedAt: now,
+    };
+
+    if (viaRtm) {
+      this.pushEvent(internal, {
+        eventType: 'rtm',
+        message: `RTM MATCHED! ${buyer.teamName} used an RTM card to retain ${player.fullName} for ₹${priceCr.toFixed(2)} Cr (${buyer.rtmCardsRemaining}/${buyer.rtmCardsTotal} RTM left · ₹${buyer.remainingPurseCr.toFixed(2)} Cr remaining).`,
+        amountCr: priceCr,
+        playerName: player.fullName,
+        teamName: buyer.teamName,
+      });
+    } else {
+      this.pushEvent(internal, {
+        eventType: 'sold',
+        message: `SOLD! ${player.fullName} sold to ${buyer.teamName} for ₹${priceCr.toFixed(2)} Cr. (${buyer.teamCode} has ₹${buyer.remainingPurseCr.toFixed(2)} Cr remaining)`,
+        amountCr: priceCr,
+        playerName: player.fullName,
+        teamName: buyer.teamName,
       });
     }
 
@@ -1264,7 +1501,9 @@ class AuctionEngine {
 
   private advanceToNextPlayer(internal: InternalRoom): void {
     this.clearBotTimer(internal);
+    this.clearRtmBotTimer(internal);
     const { state } = internal;
+    state.rtmPrompt = null;
     const nextIdx = state.playerPool.findIndex((p) => p.status === 'upcoming');
 
     if (nextIdx === -1) {
@@ -1296,6 +1535,7 @@ class AuctionEngine {
     state.phase = 'summary';
     state.currentPlayerId = null;
     state.timerEndsAt = null;
+    state.rtmPrompt = null;
     state.resolutionBanner = null;
     this.recomputeSummaryStats(state);
     this.pushEvent(internal, {
@@ -1310,7 +1550,8 @@ class AuctionEngine {
     participant: Participant,
     player: Player,
     priceCr: number,
-    isAiCompleted: boolean
+    isAiCompleted: boolean,
+    acquiredViaRtm = false
   ): void {
     const rounded = roundCr(priceCr);
     player.status = isAiCompleted ? 'ai_assigned' : 'sold';
@@ -1331,6 +1572,7 @@ class AuctionEngine {
       basePriceCr: player.basePriceCr,
       performanceRating: player.performanceRating,
       isAiCompleted,
+      acquiredViaRtm,
       acquiredAt: Date.now(),
     };
 
@@ -1391,7 +1633,15 @@ class AuctionEngine {
 
   private scheduleDemoBotEvaluation(internal: InternalRoom): void {
     const { state } = internal;
-    if (!state.isDemo || state.phase !== 'live' || state.isPaused || state.resolutionBanner) return;
+    if (
+      !state.isDemo ||
+      state.phase !== 'live' ||
+      state.isPaused ||
+      state.rtmPrompt ||
+      state.resolutionBanner
+    ) {
+      return;
+    }
     const bots = state.participants.filter((p) => p.isBot);
     if (bots.length === 0) return;
 
@@ -1407,7 +1657,9 @@ class AuctionEngine {
     const delayMs = crypto.randomInt(900, 2100);
     internal.botBidTimer = setTimeout(() => {
       internal.botBidTimer = null;
-      if (state.phase !== 'live' || state.isPaused || state.resolutionBanner) return;
+      if (state.phase !== 'live' || state.isPaused || state.rtmPrompt || state.resolutionBanner) {
+        return;
+      }
       const pl = state.playerPool[state.currentPlayerIndex];
       if (!pl || pl.id !== currentPlayer.id || pl.status !== 'live') return;
 
@@ -1461,8 +1713,16 @@ class AuctionEngine {
     }
   }
 
+  private clearRtmBotTimer(internal: InternalRoom): void {
+    if (internal.rtmBotTimer) {
+      clearTimeout(internal.rtmBotTimer);
+      internal.rtmBotTimer = null;
+    }
+  }
+
   private clearTimers(internal: InternalRoom): void {
     this.clearBotTimer(internal);
+    this.clearRtmBotTimer(internal);
     if (internal.resolutionTimer) {
       clearTimeout(internal.resolutionTimer);
       internal.resolutionTimer = null;

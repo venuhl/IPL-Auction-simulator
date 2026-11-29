@@ -423,6 +423,10 @@ export default function App() {
             setLiveAlert(null);
             sendWs({ type: 'place_bid', amountCr });
           }}
+          onUseRtm={(rtmDecision) => {
+            setLiveAlert(null);
+            sendWs({ type: 'use_rtm', rtmDecision });
+          }}
           onAdminPause={() => sendWs({ type: 'admin_pause' })}
           onAdminResume={() => sendWs({ type: 'admin_resume' })}
           onAdminSkip={() => sendWs({ type: 'admin_skip' })}
@@ -540,7 +544,7 @@ export default function App() {
                   IPL Auction Player Database
                 </h1>
                 <p className="text-sm text-slate-400 max-w-2xl">
-                  Browse all 96 structured players across Marquee, Capped Indian, Uncapped Indian, Capped Overseas, and Uncapped Overseas categories. Room administrators can import CSV/JSON rosters or edit players inside their Room Lobby.
+                  Browse all {MASTER_PLAYER_DATABASE.length} structured players across Marquee, Capped Indian, Uncapped Indian, Capped Overseas, and Uncapped Overseas categories. Room administrators can import CSV/JSON rosters or edit players inside their Room Lobby.
                 </p>
               </div>
               <PlayerDatabaseView players={MASTER_PLAYER_DATABASE} editable={false} />

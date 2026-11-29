@@ -259,6 +259,19 @@ async function bootstrap() {
               auctionEngine.placeBid(msg.roomCode, msg.participantId, msg.amountCr, ws);
             }
             break;
+          case 'use_rtm':
+            if (
+              msg.participantId &&
+              (msg.rtmDecision === 'match' || msg.rtmDecision === 'decline')
+            ) {
+              auctionEngine.handleRtmDecision(
+                msg.roomCode,
+                msg.participantId,
+                msg.rtmDecision,
+                ws
+              );
+            }
+            break;
           case 'toggle_ready':
             if (msg.participantId) {
               auctionEngine.toggleReady(msg.roomCode, msg.participantId);

@@ -197,6 +197,7 @@ export function useAuctionRoomAudioCues({
   const lastBidIdRef = useRef<string | null>(room.bidHistory[0]?.bidId ?? null);
   const lastResolutionAtRef = useRef<number | null>(room.resolutionBanner?.resolvedAt ?? null);
   const lastAntiSnipeAtRef = useRef<number | null>(room.antiSnipeTriggeredAt ?? null);
+  const lastRtmPromptAtRef = useRef<number | null>(room.rtmPrompt?.expiresAt ?? null);
   const lastAlertMsgRef = useRef<string | null>(null);
   const lastWarningTriggerRef = useRef<{ key: string; second: number | null }>({
     key: '',
@@ -232,6 +233,14 @@ export function useAuctionRoomAudioCues({
     playCue('antiSnipe');
   }, [room.antiSnipeTriggeredAt, playCue]);
 
+  // 3b. RTM decision window alert cue
+  useEffect(() => {
+    const rtmExp = room.rtmPrompt?.expiresAt ?? null;
+    if (!rtmExp || rtmExp === lastRtmPromptAtRef.current) return;
+    lastRtmPromptAtRef.current = rtmExp;
+    playCue('antiSnipe');
+  }, [room.rtmPrompt, playCue]);
+
   // 4. Outbid alert tone
   useEffect(() => {
     if (liveAlert?.type === 'outbid' && liveAlert.message !== lastAlertMsgRef.current) {
@@ -247,6 +256,7 @@ export function useAuctionRoomAudioCues({
     if (
       room.phase !== 'live' ||
       room.isPaused ||
+      room.rtmPrompt ||
       room.resolutionBanner ||
       !room.timerEndsAt ||
       !room.currentPlayerId
@@ -274,6 +284,7 @@ export function useAuctionRoomAudioCues({
   }, [
     room.phase,
     room.isPaused,
+    room.rtmPrompt,
     room.resolutionBanner,
     room.timerEndsAt,
     room.currentPlayerId,

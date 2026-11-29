@@ -27,7 +27,7 @@ export type AuctionFormat = 'Mega Auction' | 'Mini Auction' | 'Express Clash';
 
 export type PlayerOrderMode = 'sets_ordered' | 'sets_randomized' | 'fully_randomized';
 
-export type PlayerPoolPreset = 'mega_96' | 'express_48' | 'marquee_32';
+export type PlayerPoolPreset = 'full_319' | 'express_48' | 'marquee_32';
 
 export interface BattingStats {
   matches: number;
@@ -104,6 +104,7 @@ export interface RoomSettings {
   allowDuplicateTeams: boolean;
   playerOrderMode: PlayerOrderMode;
   hasPassword: boolean;
+  rtmCardsPerTeam: number;
 }
 
 export interface SquadPlayer {
@@ -119,6 +120,7 @@ export interface SquadPlayer {
   basePriceCr: number;
   performanceRating: number;
   isAiCompleted: boolean;
+  acquiredViaRtm?: boolean;
   acquiredAt: number;
 }
 
@@ -139,6 +141,8 @@ export interface Participant {
   remainingPurseCr: number;
   spentCr: number;
   overseasCount: number;
+  rtmCardsTotal: number;
+  rtmCardsRemaining: number;
   squad: SquadPlayer[];
   joinedAt: number;
 }
@@ -157,13 +161,39 @@ export interface BidRecord {
 
 export interface AuctionEvent {
   eventId: string;
-  eventType: 'bid' | 'sold' | 'unsold' | 'skip' | 'admin_action' | 'ai_complete' | 'phase_change' | 'join';
+  eventType:
+    | 'bid'
+    | 'sold'
+    | 'rtm'
+    | 'unsold'
+    | 'skip'
+    | 'admin_action'
+    | 'ai_complete'
+    | 'phase_change'
+    | 'join';
   message: string;
   timestamp: number;
   amountCr?: number;
   playerName?: string;
   teamName?: string;
   actorName?: string;
+}
+
+export interface RtmPromptState {
+  playerId: string;
+  playerName: string;
+  playerRole: PlayerRole;
+  winningBidderId: string;
+  winningTeamName: string;
+  winningTeamCode: string;
+  winningTeamColor: string;
+  matchedPriceCr: number;
+  rtmParticipantId: string;
+  rtmTeamName: string;
+  rtmTeamCode: string;
+  rtmTeamColor: string;
+  rtmCardsRemaining: number;
+  expiresAt: number;
 }
 
 export interface ResolutionBanner {
@@ -175,6 +205,7 @@ export interface ResolutionBanner {
   teamCode?: string;
   teamColor?: string;
   priceCr?: number;
+  viaRtm?: boolean;
   resolvedAt: number;
 }
 
@@ -260,6 +291,7 @@ export interface RoomState {
   pausedRemainingMs: number | null;
   antiSnipeTriggeredAt: number | null;
   finalizationEndsAt: number | null;
+  rtmPrompt: RtmPromptState | null;
   resolutionBanner: ResolutionBanner | null;
   bidHistory: BidRecord[];
   events: AuctionEvent[];
@@ -291,6 +323,7 @@ export interface WsClientMessage {
   type:
     | 'subscribe'
     | 'place_bid'
+    | 'use_rtm'
     | 'toggle_ready'
     | 'update_team'
     | 'admin_start'
@@ -310,6 +343,7 @@ export interface WsClientMessage {
   roomCode: string;
   participantId?: string;
   amountCr?: number;
+  rtmDecision?: 'match' | 'decline';
   teamCode?: string;
   teamName?: string;
   primaryColor?: string;

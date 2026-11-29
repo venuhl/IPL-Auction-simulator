@@ -1,5 +1,6 @@
 import { ArrowRight, Gavel, Play, ShieldCheck, Trophy, Users } from 'lucide-react';
 import { IPL_FRANCHISES } from '../../shared/franchises';
+import { MASTER_PLAYER_DATABASE } from '../../shared/players';
 import { FranchiseBadge } from '../components/FranchiseBadge';
 
 const HERO_IMAGE = '/src/assets/images/hero_stadium_auction_1795370784772.jpg';
@@ -30,12 +31,12 @@ export function LandingPage({
     {
       num: '01',
       title: 'Private Room & Franchise Draft',
-      body: 'Create an invite-only room with a custom purse, bidding timer, anti-sniping rules, and a 96-player auction pool.',
+      body: `Create an invite-only room with a custom purse, standardized bid increments, 2 RTM cards per team, and a ${MASTER_PLAYER_DATABASE.length}-player auction pool.`,
     },
     {
       num: '02',
       title: 'Server-Authoritative Live Bidding',
-      body: 'Every bid validates purse limits, squad caps, and the 8-overseas restriction atomically with synchronized countdowns.',
+      body: 'Every bid validates purse limits, squad caps, Right to Match (RTM) options, and the 8-overseas restriction atomically with synchronized countdowns.',
     },
     {
       num: '03',
@@ -118,12 +119,14 @@ export function LandingPage({
               <div className="text-xs text-slate-400 mt-1">Default Franchise Purse</div>
             </div>
             <div>
-              <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white">96 Players</div>
-              <div className="text-xs text-slate-400 mt-1">Marquee, Capped & Uncapped Pool</div>
+              <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white">
+                {MASTER_PLAYER_DATABASE.length} Players
+              </div>
+              <div className="text-xs text-slate-400 mt-1">Complete IPL Auction Pool</div>
             </div>
             <div>
-              <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white">25 Max / 8 OS</div>
-              <div className="text-xs text-slate-400 mt-1">Server-Enforced Squad Rules</div>
+              <div className="font-mono-num text-2xl sm:text-3xl font-bold text-white">25 Max / 8 OS / 2 RTM</div>
+              <div className="text-xs text-slate-400 mt-1">Server-Enforced Squad & RTM Rules</div>
             </div>
             <div>
               <div className="font-mono-num text-2xl sm:text-3xl font-bold text-amber-400">100 Pts</div>

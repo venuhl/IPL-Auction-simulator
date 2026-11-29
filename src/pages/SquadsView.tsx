@@ -78,7 +78,7 @@ export function SquadsView({ room, me }: SquadsViewProps) {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 text-right">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 text-right">
           <div>
             <div className="font-mono-num text-xl font-bold text-amber-400">
               {formatCr(selected.remainingPurseCr)}
@@ -101,7 +101,13 @@ export function SquadsView({ room, me }: SquadsViewProps) {
             <div className="font-mono-num text-xl font-bold text-blue-400">
               {selected.overseasCount} / {room.settings.maxOverseas}
             </div>
-            <div className="text-xs text-slate-400">Overseas Players</div>
+            <div className="text-xs text-slate-400">Overseas</div>
+          </div>
+          <div>
+            <div className="font-mono-num text-xl font-bold text-amber-300">
+              {selected.rtmCardsRemaining} / {selected.rtmCardsTotal}
+            </div>
+            <div className="text-xs text-slate-400">RTM Cards Left</div>
           </div>
         </div>
       </div>
@@ -164,6 +170,11 @@ export function SquadsView({ room, me }: SquadsViewProps) {
                         <div className="min-w-0">
                           <div className="font-semibold text-slate-100 truncate">
                             {sp.fullName}
+                            {sp.acquiredViaRtm && (
+                              <span className="ml-2 text-[11px] font-semibold text-amber-400">
+                                [RTM]
+                              </span>
+                            )}
                             {sp.isAiCompleted && (
                               <span className="ml-2 text-[11px] font-medium text-blue-400">
                                 [AI Completed]

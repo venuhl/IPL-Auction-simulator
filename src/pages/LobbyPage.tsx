@@ -77,7 +77,7 @@ export function LobbyPage({
           </h1>
           <p className="text-xs text-slate-400">
             Host: {room.adminName} · Purse ₹{room.settings.startingPurseCr} Cr · Timer {room.settings.timerSeconds}s
-            {room.settings.antiSnipingEnabled ? ' (+3s Anti-Snipe)' : ''} · Max Squad {room.settings.maxSquadSize} · Max Overseas {room.settings.maxOverseas}
+            {room.settings.antiSnipingEnabled ? ' (+3s Anti-Snipe)' : ''} · Max Squad {room.settings.maxSquadSize} · Max Overseas {room.settings.maxOverseas} · {room.settings.rtmCardsPerTeam} RTM Cards/Team
           </p>
         </div>
 
@@ -234,7 +234,9 @@ export function LobbyPage({
                       <div className="font-mono-num font-semibold text-white">
                         ₹{p.startingPurseCr.toFixed(2)} Cr
                       </div>
-                      <div className="text-slate-400">Starting Purse</div>
+                      <div className="text-slate-400">
+                        Purse · <span className="text-blue-300 font-mono-num">{p.rtmCardsRemaining} RTM</span>
+                      </div>
                     </div>
                     <div className="text-right min-w-[90px]">
                       <div className={p.isConnected ? 'text-emerald-400 font-medium' : 'text-slate-500'}>
@@ -258,7 +260,8 @@ export function LobbyPage({
             <dl className="divide-y divide-slate-800/70 text-sm">
               {[
                 ['Starting Purse', `₹${room.settings.startingPurseCr.toFixed(2)} Cr`],
-                ['Min Increment', `₹${room.settings.minIncrementCr.toFixed(2)} Cr`],
+                ['Standard Bid Increment', `₹${room.settings.minIncrementCr.toFixed(2)} Cr (fixed step)`],
+                ['RTM Cards', `${room.settings.rtmCardsPerTeam} per team`],
                 ['Bidding Timer', `${room.settings.timerSeconds} seconds`],
                 [
                   'Anti-Sniping',
