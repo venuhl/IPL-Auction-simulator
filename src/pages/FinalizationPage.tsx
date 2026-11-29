@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   Brain,
   CheckCircle2,
   Clock,
@@ -27,7 +26,6 @@ interface FinalizationPageProps {
   room: RoomState;
   me: Participant;
   serverClockOffsetMs: number;
-  onStartFinalization: () => void;
   onConfirmSquad: () => void;
   onRunAiCompletion: () => void;
   onTriggerAnalysis: () => Promise<void>;
@@ -37,7 +35,6 @@ export function FinalizationPage({
   room,
   me,
   serverClockOffsetMs,
-  onStartFinalization,
   onConfirmSquad,
   onRunAiCompletion,
   onTriggerAnalysis,
@@ -132,17 +129,6 @@ export function FinalizationPage({
                 {formatMmSs(remainingMs)}
               </div>
             </div>
-          )}
-
-          {room.phase === 'summary' && me.isAdmin && (
-            <button
-              type="button"
-              onClick={onStartFinalization}
-              className="inline-flex items-center gap-2 px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-sm rounded-lg cursor-pointer whitespace-nowrap"
-            >
-              Start 5-Min Finalization
-              <ArrowRight className="w-4 h-4" />
-            </button>
           )}
 
           {room.phase === 'finalization' && (

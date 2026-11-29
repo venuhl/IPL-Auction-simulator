@@ -25,12 +25,50 @@ interface RawPlayerSeed {
   bowl: [number, number, number, number, string]; // matches, wkts, econ, avg, best
 }
 
-function deriveRoundSet(category: PlayerCategory, role: PlayerRole): AuctionRoundSet {
-  if (category === 'Marquee Player') return 'Marquee';
-  if (role === 'Batter') return 'Batters';
-  if (role === 'Wicketkeeper Batter') return 'Wicketkeepers';
-  if (role === 'All-Rounder') return 'All-Rounders';
-  return 'Bowlers';
+export const ROUND_SET_ORDER: AuctionRoundSet[] = [
+  'Marquee Batters',
+  'Marquee Wicketkeepers',
+  'Marquee All-Rounders',
+  'Marquee Bowlers',
+  'Capped Batters',
+  'Capped Wicketkeepers',
+  'Capped All-Rounders',
+  'Capped Bowlers',
+  'Uncapped Batters',
+  'Uncapped Wicketkeepers',
+  'Uncapped All-Rounders',
+  'Uncapped Bowlers',
+  'Accelerated',
+];
+
+export const ROUND_SORT_ORDER: Record<AuctionRoundSet, number> = {
+  'Marquee Batters': 0,
+  'Marquee Wicketkeepers': 1,
+  'Marquee All-Rounders': 2,
+  'Marquee Bowlers': 3,
+  'Capped Batters': 4,
+  'Capped Wicketkeepers': 5,
+  'Capped All-Rounders': 6,
+  'Capped Bowlers': 7,
+  'Uncapped Batters': 8,
+  'Uncapped Wicketkeepers': 9,
+  'Uncapped All-Rounders': 10,
+  'Uncapped Bowlers': 11,
+  Accelerated: 12,
+};
+
+export function deriveRoundSet(category: PlayerCategory, role: PlayerRole): AuctionRoundSet {
+  const tier =
+    category === 'Marquee Player'
+      ? 'Marquee'
+      : category === 'Capped Indian' || category === 'Capped Overseas'
+        ? 'Capped'
+        : 'Uncapped';
+
+  if (role === 'Batter') return `${tier} Batters`;
+  if (role === 'Wicketkeeper Batter') return `${tier} Wicketkeepers`;
+  if (role === 'All-Rounder') return `${tier} All-Rounders`;
+  return `${tier} Bowlers`;
 }
 
 function hydratePlayer(seed: RawPlayerSeed): Player {
@@ -883,7 +921,7 @@ function buildGeneratedSeed(
             ? 'Bowler'
             : 'Batter';
 
-  const isMarquee = MARQUEE_NAMES.has(key);
+  const isMarquee = status === 'Capped' && MARQUEE_NAMES.has(key);
   const category: PlayerCategory = isMarquee
     ? 'Marquee Player'
     : status === 'Capped'
@@ -1004,15 +1042,6 @@ const EXISTING_SEED_BY_NAME = new Map<string, RawPlayerSeed>(
   RAW_PLAYER_SEEDS.map((s) => [s.fullName.toLowerCase(), s])
 );
 
-const ROUND_SORT_ORDER: Record<AuctionRoundSet, number> = {
-  Marquee: 0,
-  Batters: 1,
-  Wicketkeepers: 2,
-  'All-Rounders': 3,
-  Bowlers: 4,
-  Accelerated: 5,
-};
-
 export const MASTER_PLAYER_DATABASE: Player[] = CSV_PLAYER_ROWS.map(
   ([prevTeam, fullName, csvCategory, status, explicitBp], idx) =>
     hydratePlayer(
@@ -1029,8 +1058,22 @@ export const MASTER_PLAYER_DATABASE: Player[] = CSV_PLAYER_ROWS.map(
 ).sort((a, b) => {
   const setDiff = ROUND_SORT_ORDER[a.roundSet] - ROUND_SORT_ORDER[b.roundSet];
   if (setDiff !== 0) return setDiff;
-  return b.performanceRating - a.performanceRating;
+  if (b.performanceRating !== a.performanceRating) {
+    return b.performanceRating - a.performanceRating;
+  }
+  return b.basePriceCr - a.basePriceCr;
 });
+
+function sortPlayersByCanonicalSet(players: Player[]): Player[] {
+  return [...players].sort((a, b) => {
+    const setDiff = ROUND_SORT_ORDER[a.roundSet] - ROUND_SORT_ORDER[b.roundSet];
+    if (setDiff !== 0) return setDiff;
+    if (b.performanceRating !== a.performanceRating) {
+      return b.performanceRating - a.performanceRating;
+    }
+    return b.basePriceCr - a.basePriceCr;
+  });
+}
 
 export function getPlayerPoolByPreset(preset: PlayerPoolPreset | string): Player[] {
   const cloned = MASTER_PLAYER_DATABASE.map((p) => ({
@@ -1048,21 +1091,35 @@ export function getPlayerPoolByPreset(preset: PlayerPoolPreset | string): Player
   }
 
   if (preset === 'express_48') {
-    const marquee = cloned.filter((p) => p.roundSet === 'Marquee').slice(0, 12);
-    const batters = cloned.filter((p) => p.roundSet === 'Batters').slice(0, 10);
-    const wks = cloned.filter((p) => p.roundSet === 'Wicketkeepers').slice(0, 6);
-    const ars = cloned.filter((p) => p.roundSet === 'All-Rounders').slice(0, 10);
-    const bowlers = cloned.filter((p) => p.roundSet === 'Bowlers').slice(0, 10);
-    return [...marquee, ...batters, ...wks, ...ars, ...bowlers];
+    const picks = [
+      ...cloned.filter((p) => p.roundSet === 'Marquee Batters').slice(0, 4),
+      ...cloned.filter((p) => p.roundSet === 'Marquee Wicketkeepers').slice(0, 3),
+      ...cloned.filter((p) => p.roundSet === 'Marquee All-Rounders').slice(0, 3),
+      ...cloned.filter((p) => p.roundSet === 'Marquee Bowlers').slice(0, 3),
+      ...cloned.filter((p) => p.roundSet === 'Capped Batters').slice(0, 7),
+      ...cloned.filter((p) => p.roundSet === 'Capped Wicketkeepers').slice(0, 4),
+      ...cloned.filter((p) => p.roundSet === 'Capped All-Rounders').slice(0, 7),
+      ...cloned.filter((p) => p.roundSet === 'Capped Bowlers').slice(0, 7),
+      ...cloned.filter((p) => p.roundSet === 'Uncapped Batters').slice(0, 3),
+      ...cloned.filter((p) => p.roundSet === 'Uncapped Wicketkeepers').slice(0, 1),
+      ...cloned.filter((p) => p.roundSet === 'Uncapped All-Rounders').slice(0, 3),
+      ...cloned.filter((p) => p.roundSet === 'Uncapped Bowlers').slice(0, 3),
+    ];
+    return sortPlayersByCanonicalSet(picks);
   }
 
   // marquee_32
-  const marquee = cloned.filter((p) => p.roundSet === 'Marquee').slice(0, 10);
-  const batters = cloned.filter((p) => p.roundSet === 'Batters').slice(0, 6);
-  const wks = cloned.filter((p) => p.roundSet === 'Wicketkeepers').slice(0, 4);
-  const ars = cloned.filter((p) => p.roundSet === 'All-Rounders').slice(0, 6);
-  const bowlers = cloned.filter((p) => p.roundSet === 'Bowlers').slice(0, 6);
-  return [...marquee, ...batters, ...wks, ...ars, ...bowlers];
+  const picks = [
+    ...cloned.filter((p) => p.roundSet === 'Marquee Batters').slice(0, 4),
+    ...cloned.filter((p) => p.roundSet === 'Marquee Wicketkeepers').slice(0, 3),
+    ...cloned.filter((p) => p.roundSet === 'Marquee All-Rounders').slice(0, 3),
+    ...cloned.filter((p) => p.roundSet === 'Marquee Bowlers').slice(0, 3),
+    ...cloned.filter((p) => p.roundSet === 'Capped Batters').slice(0, 5),
+    ...cloned.filter((p) => p.roundSet === 'Capped Wicketkeepers').slice(0, 3),
+    ...cloned.filter((p) => p.roundSet === 'Capped All-Rounders').slice(0, 5),
+    ...cloned.filter((p) => p.roundSet === 'Capped Bowlers').slice(0, 6),
+  ];
+  return sortPlayersByCanonicalSet(picks);
 }
 
 export const POOL_PRESET_META: Record<

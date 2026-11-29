@@ -328,9 +328,8 @@ export function CreateRoomPage({
                 onChange={(e) => setPlayerOrderMode(e.target.value as PlayerOrderMode)}
                 className="w-full px-3.5 py-2.5 bg-[#070B14] border border-slate-700 rounded-lg text-sm text-white"
               >
-                <option value="sets_ordered">Ordered by Set (Marquee → Bowlers)</option>
-                <option value="sets_randomized">Sets Ordered, Randomized Within Set</option>
-                <option value="fully_randomized">Fully Randomized Pool</option>
+                <option value="sets_ordered">Set Order: Marquee Batters (Capped) → Uncapped Bowlers</option>
+                <option value="sets_randomized">Set Order (Randomized Within Each Set)</option>
               </select>
             </div>
             <div>

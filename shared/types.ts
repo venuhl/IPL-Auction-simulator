@@ -8,11 +8,18 @@ export type PlayerCategory =
   | 'Uncapped Overseas';
 
 export type AuctionRoundSet =
-  | 'Marquee'
-  | 'Batters'
-  | 'Wicketkeepers'
-  | 'All-Rounders'
-  | 'Bowlers'
+  | 'Marquee Batters'
+  | 'Marquee Wicketkeepers'
+  | 'Marquee All-Rounders'
+  | 'Marquee Bowlers'
+  | 'Capped Batters'
+  | 'Capped Wicketkeepers'
+  | 'Capped All-Rounders'
+  | 'Capped Bowlers'
+  | 'Uncapped Batters'
+  | 'Uncapped Wicketkeepers'
+  | 'Uncapped All-Rounders'
+  | 'Uncapped Bowlers'
   | 'Accelerated';
 
 export type AuctionPhase =

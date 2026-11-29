@@ -1,5 +1,6 @@
 import { Download, Edit3, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { deriveRoundSet } from '../../shared/players';
 import type { Player, PlayerCategory, PlayerRole } from '../../shared/types';
 import { formatCr, parseImportedPlayers } from '../lib/format';
 import { PlayerAvatar } from './PlayerAvatar';
@@ -123,16 +124,7 @@ export function PlayerDatabaseView({
     const parsedRating = Math.max(65, Math.min(97, Math.round(Number(performanceRating) || 82)));
     const safeUrl = /^https:\/\//i.test(imageUrl.trim()) ? imageUrl.trim() : null;
 
-    const roundSet =
-      category === 'Marquee Player'
-        ? 'Marquee'
-        : role === 'Batter'
-          ? 'Batters'
-          : role === 'Wicketkeeper Batter'
-            ? 'Wicketkeepers'
-            : role === 'All-Rounder'
-              ? 'All-Rounders'
-              : 'Bowlers';
+    const roundSet = deriveRoundSet(category, role);
 
     const payload: Player = editingPlayer
       ? {

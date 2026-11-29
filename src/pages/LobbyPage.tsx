@@ -271,7 +271,11 @@ export function LobbyPage({
                 ],
                 ['Squad Size Limit', `${room.settings.minSquadSize} min / ${room.settings.maxSquadSize} max`],
                 ['Overseas Limit', `${room.settings.maxOverseas} players max`],
-                ['Finalization Window', `${Math.round(room.settings.finalizationSeconds / 60)} minutes`],
+                ['Auction Set Order', 'Marquee Batters (Capped) → Uncapped Bowlers'],
+                [
+                  'Finalization Timer',
+                  `${Math.round(room.settings.finalizationSeconds / 60)} min (auto-starts after all players)`,
+                ],
                 ['Duplicate Franchises', room.settings.allowDuplicateTeams ? 'Allowed' : 'Prevented'],
               ].map(([k, v]) => (
                 <div key={k} className="py-2.5 flex items-center justify-between gap-4">

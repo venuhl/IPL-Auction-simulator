@@ -1,11 +1,14 @@
 import crypto from 'node:crypto';
 import type { WebSocket } from 'ws';
 import { IPL_FRANCHISES } from '../shared/franchises.ts';
-import { getPlayerPoolByPreset } from '../shared/players.ts';
+import {
+  deriveRoundSet,
+  getPlayerPoolByPreset,
+  ROUND_SET_ORDER,
+} from '../shared/players.ts';
 import type {
   AuctionEvent,
   AuctionFormat,
-  AuctionRoundSet,
   Participant,
   Player,
   PlayerOrderMode,
@@ -28,15 +31,6 @@ interface InternalRoom {
   rtmBotTimer: ReturnType<typeof setTimeout> | null;
   lastBotEvaluatedBidKey: string;
 }
-
-const ROUND_SET_ORDER: AuctionRoundSet[] = [
-  'Marquee',
-  'Batters',
-  'Wicketkeepers',
-  'All-Rounders',
-  'Bowlers',
-  'Accelerated',
-];
 
 function roundCr(val: number): number {
   return Math.round(val * 100) / 100;
@@ -78,12 +72,24 @@ function shuffleArray<T>(items: T[]): T[] {
 }
 
 function orderPlayerPool(pool: Player[], mode: PlayerOrderMode): Player[] {
-  if (mode === 'fully_randomized') {
-    return shuffleArray(pool);
-  }
+  // Always enforce the strict canonical auction set order:
+  // Marquee Batters (Capped) → Marquee Wicketkeepers → Marquee All-Rounders → Marquee Bowlers
+  // → Capped Batters → Capped Wicketkeepers → Capped All-Rounders → Capped Bowlers
+  // → Uncapped Batters → Uncapped Wicketkeepers → Uncapped All-Rounders → Uncapped Bowlers → Accelerated
+  const normalized = pool.map((p) => ({
+    ...p,
+    roundSet: p.roundSet === 'Accelerated' ? 'Accelerated' : deriveRoundSet(p.category, p.role),
+  }));
   const grouped: Player[] = [];
   for (const set of ROUND_SET_ORDER) {
-    const inSet = pool.filter((p) => p.roundSet === set);
+    const inSet = normalized
+      .filter((p) => p.roundSet === set)
+      .sort((a, b) => {
+        if (b.performanceRating !== a.performanceRating) {
+          return b.performanceRating - a.performanceRating;
+        }
+        return b.basePriceCr - a.basePriceCr;
+      });
     grouped.push(...(mode === 'sets_randomized' ? shuffleArray(inSet) : inSet));
   }
   return grouped;
@@ -179,7 +185,8 @@ class AuctionEngine {
     const maxParticipants = Math.max(2, Math.min(12, Math.round(Number(input.maxParticipants ?? 10))));
     const finalizationSeconds = Math.max(30, Math.min(900, Math.round(Number(input.finalizationSeconds ?? 300))));
     const poolPreset: PlayerPoolPreset = input.poolPreset ?? 'full_319';
-    const playerOrderMode: PlayerOrderMode = input.playerOrderMode ?? 'sets_ordered';
+    const playerOrderMode: PlayerOrderMode =
+      input.playerOrderMode === 'sets_randomized' ? 'sets_randomized' : 'sets_ordered';
 
     const cleanPassword = (input.password ?? '').trim();
     const hashed = cleanPassword ? hashPassword(cleanPassword) : null;
@@ -243,7 +250,7 @@ class AuctionEngine {
       playerPool: orderedPool,
       currentPlayerIndex: -1,
       currentPlayerId: null,
-      currentRoundSet: 'Marquee',
+      currentRoundSet: orderedPool[0]?.roundSet ?? 'Marquee Batters',
       currentBidCr: 0,
       currentHighestBidderId: null,
       currentHighestBidderName: null,
@@ -916,12 +923,21 @@ class AuctionEngine {
     if (internal.state.phase !== 'live') {
       throw new Error('Players can only be reintroduced during the Live Auction phase.');
     }
-    const target = internal.state.playerPool.find((p) => p.id === playerId);
+    const idx = internal.state.playerPool.findIndex((p) => p.id === playerId);
+    const target = idx >= 0 ? internal.state.playerPool[idx] : undefined;
     if (!target || target.status !== 'unsold') {
       throw new Error('Only unsold players can be reintroduced.');
     }
     target.status = 'upcoming';
     target.roundSet = 'Accelerated';
+    // Move reintroduced player to the end of the pool so all remaining main sets finish first
+    internal.state.playerPool.splice(idx, 1);
+    internal.state.playerPool.push(target);
+    if (internal.state.currentPlayerId) {
+      internal.state.currentPlayerIndex = internal.state.playerPool.findIndex(
+        (p) => p.id === internal.state.currentPlayerId
+      );
+    }
     this.pushEvent(internal, {
       eventType: 'admin_action',
       message: `Admin reintroduced unsold player ${target.fullName} into the Accelerated Round.`,
@@ -972,15 +988,17 @@ class AuctionEngine {
   public endAuctionEarly(roomCode: string, participantId: string): void {
     const internal = this.requireRoom(roomCode);
     this.requireAdmin(internal, participantId);
-    if (internal.state.phase !== 'live') return;
-
-    this.clearTimers(internal);
-    internal.state.rtmPrompt = null;
-    const current = internal.state.playerPool[internal.state.currentPlayerIndex];
-    if (current && current.status === 'live') {
-      current.status = 'unsold';
+    const unauctionedCount = internal.state.playerPool.filter(
+      (p) => p.status === 'upcoming' || p.status === 'live'
+    ).length;
+    if (unauctionedCount > 0) {
+      throw new Error(
+        `Cannot end the auction early (${unauctionedCount} player${unauctionedCount === 1 ? '' : 's'} still unauctioned). The 5-minute team finalization begins automatically only after all players have been auctioned.`
+      );
     }
-    this.enterSummaryPhase(internal);
+    if (internal.state.phase === 'live') {
+      this.enterFinalizationPhase(internal);
+    }
   }
 
   public demoFastForward(roomCode: string, participantId: string): void {
@@ -1033,30 +1051,25 @@ class AuctionEngine {
 
     this.pushEvent(internal, {
       eventType: 'admin_action',
-      message: 'Demo Mode fast-forwarded remaining auction lots with simulated team bidding.',
+      message: 'Demo Mode fast-forwarded all remaining auction lots in set order with simulated team bidding.',
       actorName: state.adminName,
     });
-    this.enterSummaryPhase(internal);
+    this.enterFinalizationPhase(internal);
   }
 
   public startFinalizationPhase(roomCode: string, participantId: string): void {
     const internal = this.requireRoom(roomCode);
     this.requireAdmin(internal, participantId);
-    if (internal.state.phase !== 'summary' && internal.state.phase !== 'live') return;
-
-    this.clearTimers(internal);
-    internal.state.phase = 'finalization';
-    internal.state.finalizationEndsAt = Date.now() + internal.state.settings.finalizationSeconds * 1000;
-    // Bots immediately confirm their squads
-    for (const p of internal.state.participants) {
-      if (p.isBot) p.isFinalized = true;
+    const unauctionedCount = internal.state.playerPool.filter(
+      (p) => p.status === 'upcoming' || p.status === 'live'
+    ).length;
+    if (internal.state.phase === 'live' || unauctionedCount > 0) {
+      throw new Error(
+        'Team finalization cannot be started early. The 5-minute finalization timer begins automatically only after all players have been auctioned.'
+      );
     }
-    this.pushEvent(internal, {
-      eventType: 'phase_change',
-      message: `5-Minute Squad Finalization window opened. Review your balance and confirm your squad.`,
-      actorName: internal.state.adminName,
-    });
-    this.broadcastState(internal);
+    if (internal.state.phase !== 'summary') return;
+    this.enterFinalizationPhase(internal);
   }
 
   public confirmFinalSquad(roomCode: string, participantId: string): void {
@@ -1080,6 +1093,14 @@ class AuctionEngine {
       this.requireAdmin(internal, participantId);
     }
     const { state } = internal;
+    const unauctionedCount = state.playerPool.filter(
+      (p) => p.status === 'upcoming' || p.status === 'live'
+    ).length;
+    if (state.phase === 'live' || unauctionedCount > 0) {
+      throw new Error(
+        'AI squad completion can only run after all players in the auction pool have been auctioned.'
+      );
+    }
     state.finalizationEndsAt = null;
     state.phase = 'ai_completion';
 
@@ -1204,6 +1225,14 @@ class AuctionEngine {
       this.requireAdmin(internal, participantId);
     }
     const { state } = internal;
+    const unauctionedCount = state.playerPool.filter(
+      (p) => p.status === 'upcoming' || p.status === 'live'
+    ).length;
+    if (state.phase === 'live' || unauctionedCount > 0) {
+      throw new Error(
+        'Gemini AI squad analysis can only run after all players have been auctioned.'
+      );
+    }
 
     // Ensure AI squad completion ran if still in summary/finalization
     if (state.phase === 'summary' || state.phase === 'finalization') {
@@ -1507,7 +1536,7 @@ class AuctionEngine {
     const nextIdx = state.playerPool.findIndex((p) => p.status === 'upcoming');
 
     if (nextIdx === -1) {
-      this.enterSummaryPhase(internal);
+      this.enterFinalizationPhase(internal);
       return;
     }
 
@@ -1530,19 +1559,26 @@ class AuctionEngine {
     this.scheduleDemoBotEvaluation(internal);
   }
 
-  private enterSummaryPhase(internal: InternalRoom): void {
+  private enterFinalizationPhase(internal: InternalRoom): void {
+    this.clearTimers(internal);
     const { state } = internal;
-    state.phase = 'summary';
+    const now = Date.now();
+    state.phase = 'finalization';
     state.currentPlayerId = null;
     state.timerEndsAt = null;
     state.rtmPrompt = null;
     state.resolutionBanner = null;
+    state.finalizationEndsAt = now + state.settings.finalizationSeconds * 1000;
+    for (const p of state.participants) {
+      if (p.isBot) p.isFinalized = true;
+    }
     this.recomputeSummaryStats(state);
+    const mins = Math.max(1, Math.round(state.settings.finalizationSeconds / 60));
     this.pushEvent(internal, {
       eventType: 'phase_change',
-      message: `Player Auction complete! ${state.summaryStats.totalSold} sold, ${state.summaryStats.totalUnsold} unsold. Ready for 5-minute Squad Finalization.`,
+      message: `All ${state.playerPool.length} players have been auctioned (${state.summaryStats.totalSold} sold, ${state.summaryStats.totalUnsold} unsold). The ${mins}-minute Squad Finalization timer has started automatically.`,
     });
-    state.updatedAt = Date.now();
+    state.updatedAt = now;
     this.broadcastState(internal);
   }
 

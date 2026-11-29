@@ -442,7 +442,6 @@ export default function App() {
               refundPurseDeltaCr,
             })
           }
-          onAdminEndAuction={() => sendWs({ type: 'admin_end_auction' })}
           onDemoFastForward={() => sendWs({ type: 'demo_fast_forward' })}
         />
       );
@@ -458,7 +457,6 @@ export default function App() {
           room={roomState}
           me={me}
           serverClockOffsetMs={serverClockOffsetMs}
-          onStartFinalization={() => sendWs({ type: 'admin_start_finalization' })}
           onConfirmSquad={() => sendWs({ type: 'confirm_final_squad' })}
           onRunAiCompletion={() => sendWs({ type: 'admin_run_ai_completion' })}
           onTriggerAnalysis={handleTriggerAnalysis}

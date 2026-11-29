@@ -1,3 +1,4 @@
+import { deriveRoundSet } from '../../shared/players';
 import type { Player, PlayerCategory, PlayerRole, SquadPlayer } from '../../shared/types';
 
 export function formatCr(amount: number | null | undefined): string {
@@ -113,16 +114,7 @@ export function parseImportedPlayers(rawText: string, fileName: string): Player[
     const basePriceCr = Math.max(0.2, Math.min(5, Number(r.basePriceCr || r.basePrice || 0.5) || 0.5));
     const rating = Math.max(65, Math.min(97, Math.round(Number(r.performanceRating || r.rating || 80) || 80)));
 
-    const roundSet =
-      category === 'Marquee Player'
-        ? 'Marquee'
-        : role === 'Batter'
-          ? 'Batters'
-          : role === 'Wicketkeeper Batter'
-            ? 'Wicketkeepers'
-            : role === 'All-Rounder'
-              ? 'All-Rounders'
-              : 'Bowlers';
+    const roundSet = deriveRoundSet(category, role);
 
     return {
       id: `imp_${Date.now()}_${idx}`,

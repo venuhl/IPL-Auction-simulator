@@ -4,7 +4,6 @@ import {
   Brain,
   CheckCircle2,
   FastForward,
-  Flag,
   Gavel,
   Pause,
   Play,
@@ -48,7 +47,6 @@ interface LiveAuctionPageProps {
   onAdminNextNow: () => void;
   onAdminReintroduce: (playerId: string) => void;
   onAdminCorrection: (note: string, targetParticipantId?: string, deltaCr?: number) => void;
-  onAdminEndAuction: () => void;
   onDemoFastForward: () => void;
 }
 
@@ -67,7 +65,6 @@ export function LiveAuctionPage({
   onAdminNextNow,
   onAdminReintroduce,
   onAdminCorrection,
-  onAdminEndAuction,
   onDemoFastForward,
 }: LiveAuctionPageProps) {
   const [subView, setSubView] = useState<'stage' | 'squads' | 'unsold'>('stage');
@@ -866,8 +863,13 @@ export function LiveAuctionPage({
             {/* Administrator Control Deck (Admin Only) */}
             {me.isAdmin && (
               <div className="bg-[#0E1626] border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-                <div className="text-xs font-semibold text-slate-300">
-                  Administrator Controls
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold text-slate-300">
+                    Administrator Controls
+                  </div>
+                  <div className="text-[11px] text-slate-400 font-mono-num">
+                    {upcomingCount + (currentPlayer ? 1 : 0)} lot{upcomingCount + (currentPlayer ? 1 : 0) === 1 ? '' : 's'} left · {Math.max(1, Math.round(room.settings.finalizationSeconds / 60))}-min finalization starts automatically after all players are auctioned
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {room.isPaused ? (
@@ -918,15 +920,6 @@ export function LiveAuctionPage({
                       Fast-Forward Demo Lots
                     </button>
                   )}
-
-                  <button
-                    type="button"
-                    onClick={onAdminEndAuction}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-800 text-xs font-semibold rounded-lg cursor-pointer"
-                  >
-                    <Flag className="w-3.5 h-3.5" />
-                    End Auction
-                  </button>
                 </div>
               </div>
             )}
