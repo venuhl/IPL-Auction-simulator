@@ -455,10 +455,13 @@ export function LiveAuctionPage({
                   key={pl.id}
                   className="p-4 bg-[#070B14] border border-slate-800 rounded-lg flex items-center justify-between gap-3"
                 >
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white truncate">{pl.fullName}</div>
-                    <div className="text-xs text-slate-400">
-                      {pl.role} · {pl.country} · Base {formatCr(pl.basePriceCr)}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <PlayerAvatar player={pl} size="sm" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-white truncate">{pl.fullName}</div>
+                      <div className="text-xs text-slate-400">
+                        {pl.role} · {pl.country} · Base {formatCr(pl.basePriceCr)}
+                      </div>
                     </div>
                   </div>
                   {me.isAdmin && (
@@ -630,7 +633,7 @@ export function LiveAuctionPage({
                   {/* Top Row: Player Info + Live Countdown Timer */}
                   <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                     <div className="flex items-center gap-4 min-w-0">
-                      <PlayerAvatar player={currentPlayer} size="stage" showAttribution />
+                      <PlayerAvatar player={currentPlayer} size="stage" />
                       <div className="min-w-0 space-y-1">
                         <div className="text-xs font-semibold text-amber-400">
                           {currentPlayer.category} · {currentPlayer.role}
@@ -818,7 +821,9 @@ export function LiveAuctionPage({
                   {/* Optional Live Gemini Player Scout Bar (below bidding actions so opening never pushes bids down) */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800/60">
                     <span className="text-[11px] text-slate-500">
-                      {currentPlayer.statsLabel} · {currentPlayer.imageLicense}
+                      {currentPlayer.imageUrl
+                        ? currentPlayer.statsLabel
+                        : `${currentPlayer.statsLabel} · ${currentPlayer.imageLicense}`}
                     </span>
                     <button
                       type="button"

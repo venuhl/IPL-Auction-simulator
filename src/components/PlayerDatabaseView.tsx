@@ -1,5 +1,6 @@
 import { Download, Edit3, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { getPlayerPhotoUrl } from '../../shared/playerPhotos';
 import { deriveRoundSet } from '../../shared/players';
 import type { Player, PlayerCategory, PlayerRole } from '../../shared/types';
 import { formatCr, parseImportedPlayers } from '../lib/format';
@@ -122,7 +123,10 @@ export function PlayerDatabaseView({
     const isOverseas = country.trim().toLowerCase() !== 'india';
     const parsedBase = Math.max(0.2, Math.min(5, Number(basePriceCr) || 0.5));
     const parsedRating = Math.max(65, Math.min(97, Math.round(Number(performanceRating) || 82)));
-    const safeUrl = /^https:\/\//i.test(imageUrl.trim()) ? imageUrl.trim() : null;
+    const trimmedUrl = imageUrl.trim();
+    const safeUrl = /^(\/assets\/|https:\/\/)/i.test(trimmedUrl)
+      ? trimmedUrl
+      : getPlayerPhotoUrl(fullName.trim());
 
     const roundSet = deriveRoundSet(category, role);
 

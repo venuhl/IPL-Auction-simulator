@@ -2,6 +2,7 @@ import { Download } from 'lucide-react';
 import { useState } from 'react';
 import type { Participant, PlayerRole, RoomState } from '../../shared/types';
 import { FranchiseBadge } from '../components/FranchiseBadge';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import { exportSquadToCsv, formatCr } from '../lib/format';
 
 interface SquadsViewProps {
@@ -167,22 +168,37 @@ export function SquadsView({ room, me }: SquadsViewProps) {
                         key={sp.playerId}
                         className="px-5 py-3 flex items-center justify-between gap-3 text-sm"
                       >
-                        <div className="min-w-0">
-                          <div className="font-semibold text-slate-100 truncate">
-                            {sp.fullName}
-                            {sp.acquiredViaRtm && (
-                              <span className="ml-2 text-[11px] font-semibold text-amber-400">
-                                [RTM]
-                              </span>
-                            )}
-                            {sp.isAiCompleted && (
-                              <span className="ml-2 text-[11px] font-medium text-blue-400">
-                                [AI Completed]
-                              </span>
-                            )}
-                          </div>
-                          <div className="text-xs text-slate-400">
-                            {sp.country} ({sp.isOverseas ? 'Overseas' : 'Indian'}) · {sp.battingStyle}
+                        <div className="flex items-center gap-3 min-w-0">
+                          <PlayerAvatar
+                            player={{
+                              fullName: sp.fullName,
+                              role: sp.role,
+                              category: sp.category,
+                              country: sp.country,
+                              isOverseas: sp.isOverseas,
+                              imageUrl: null,
+                              imageAttribution: '',
+                              imageLicense: '',
+                            }}
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <div className="font-semibold text-slate-100 truncate">
+                              {sp.fullName}
+                              {sp.acquiredViaRtm && (
+                                <span className="ml-2 text-[11px] font-semibold text-amber-400">
+                                  [RTM]
+                                </span>
+                              )}
+                              {sp.isAiCompleted && (
+                                <span className="ml-2 text-[11px] font-medium text-blue-400">
+                                  [AI Completed]
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-slate-400">
+                              {sp.country} ({sp.isOverseas ? 'Overseas' : 'Indian'}) · {sp.battingStyle}
+                            </div>
                           </div>
                         </div>
                         <div className="font-mono-num text-sm font-bold text-amber-400 shrink-0">

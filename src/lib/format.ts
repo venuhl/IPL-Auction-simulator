@@ -1,3 +1,4 @@
+import { getPlayerPhotoUrl } from '../../shared/playerPhotos';
 import { deriveRoundSet } from '../../shared/players';
 import type { Player, PlayerCategory, PlayerRole, SquadPlayer } from '../../shared/types';
 
@@ -148,8 +149,15 @@ export function parseImportedPlayers(rawText: string, fileName: string): Player[
         bestFigures: String(r.bestFigures || '—'),
       },
       statsLabel: 'Custom User Entry',
-      imageUrl: typeof r.imageUrl === 'string' && /^https:\/\//i.test(r.imageUrl) ? r.imageUrl : null,
-      imageSourceType: typeof r.imageUrl === 'string' && /^https:\/\//i.test(r.imageUrl) ? 'official_permitted' : 'generated_initials_card',
+      imageUrl:
+        typeof r.imageUrl === 'string' && /^(\/assets\/|https:\/\/)/i.test(r.imageUrl)
+          ? r.imageUrl
+          : getPlayerPhotoUrl(fullName),
+      imageSourceType:
+        (typeof r.imageUrl === 'string' && /^(\/assets\/|https:\/\/)/i.test(r.imageUrl)) ||
+        Boolean(getPlayerPhotoUrl(fullName))
+          ? 'official_permitted'
+          : 'generated_initials_card',
       imageLicense: String(r.imageLicense || 'User-supplied / Copyright-safe monogram card'),
       imageAttribution: String(r.imageAttribution || 'Custom Pool Entry'),
       roundSet,

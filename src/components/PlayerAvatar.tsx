@@ -1,5 +1,6 @@
 import { Flame, Shield, Target, Zap } from 'lucide-react';
 import { useState } from 'react';
+import { getPlayerPhotoUrl } from '../../shared/playerPhotos';
 import type { Player, PlayerRole } from '../../shared/types';
 import { getInitials } from '../lib/format';
 
@@ -31,7 +32,12 @@ export function PlayerAvatar({
   showAttribution = false,
 }: PlayerAvatarProps) {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const imgFailed = Boolean(player.imageUrl && failedUrl === player.imageUrl);
+  const [cardCropUrl, setCardCropUrl] = useState<string | null>(null);
+
+  const resolvedUrl = player.imageUrl || getPlayerPhotoUrl(player.fullName);
+  const imgFailed = Boolean(resolvedUrl && failedUrl === resolvedUrl);
+  const hasValidImage = Boolean(resolvedUrl && !imgFailed);
+  const isCardAsset = Boolean(resolvedUrl && cardCropUrl === resolvedUrl);
 
   const dims =
     size === 'sm'
@@ -49,21 +55,33 @@ export function PlayerAvatar({
     Bowler: 'from-rose-600/35 via-slate-900 to-slate-950 border-rose-500/40',
   };
 
-  const hasValidImage = Boolean(player.imageUrl && !imgFailed);
-
   return (
     <div className="flex flex-col items-center gap-1.5 shrink-0">
       <div
-        className={`${dims} relative rounded-xl overflow-hidden border bg-gradient-to-br ${roleGradient[player.role]} flex flex-col items-center justify-center select-none`}
+        className={`${dims} relative rounded-xl overflow-hidden border bg-gradient-to-br ${
+          hasValidImage ? 'border-slate-700/90 bg-[#050826]' : roleGradient[player.role]
+        } flex flex-col items-center justify-center select-none shadow-lg`}
       >
         {hasValidImage ? (
           <img
-            src={player.imageUrl!}
+            src={resolvedUrl!}
             alt={`${player.fullName} — ${player.role}`}
-            loading="lazy"
+            loading={size === 'stage' ? 'eager' : 'lazy'}
             referrerPolicy="no-referrer"
-            onError={() => setFailedUrl(player.imageUrl ?? null)}
-            className="w-full h-full object-cover"
+            onLoad={(e) => {
+              const img = e.currentTarget;
+              const isSquareCard =
+                img.naturalWidth >= 250 &&
+                img.naturalWidth <= 350 &&
+                Math.abs(img.naturalHeight - img.naturalWidth) <= 15;
+              if (isSquareCard) {
+                setCardCropUrl(resolvedUrl);
+              }
+            }}
+            onError={() => setFailedUrl(resolvedUrl ?? null)}
+            className={`w-full h-full object-cover object-top ${
+              isCardAsset ? 'scale-[1.13] origin-top' : ''
+            }`}
           />
         ) : (
           <>
@@ -79,7 +97,7 @@ export function PlayerAvatar({
           </>
         )}
       </div>
-      {showAttribution && hasValidImage && player.imageAttribution && (
+      {showAttribution && hasValidImage && player.imageAttribution && !resolvedUrl?.startsWith('/assets/') && (
         <span
           className="text-[11px] text-slate-400 max-w-[180px] truncate"
           title={`${player.imageAttribution} — ${player.imageLicense}`}

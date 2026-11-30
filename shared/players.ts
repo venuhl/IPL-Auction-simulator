@@ -1,4 +1,5 @@
 import { CSV_PLAYER_ROWS } from './csvPlayersData.ts';
+import { getPlayerPhotoUrl } from './playerPhotos.ts';
 import type {
   AuctionRoundSet,
   Player,
@@ -72,6 +73,8 @@ export function deriveRoundSet(category: PlayerCategory, role: PlayerRole): Auct
 }
 
 function hydratePlayer(seed: RawPlayerSeed): Player {
+  const matchedPhotoUrl = getPlayerPhotoUrl(seed.fullName);
+
   return {
     id: seed.id,
     fullName: seed.fullName,
@@ -104,10 +107,12 @@ function hydratePlayer(seed: RawPlayerSeed): Player {
       bestFigures: seed.bowl[4],
     },
     statsLabel: 'Simulated / Sample Benchmark',
-    imageUrl: null,
-    imageSourceType: 'generated_initials_card',
-    imageLicense: 'Copyright-safe generated broadcast monogram card (no third-party image rights required)',
-    imageAttribution: 'IPL Auction Simulator Broadcast Graphic',
+    imageUrl: matchedPhotoUrl,
+    imageSourceType: matchedPhotoUrl ? 'official_permitted' : 'generated_initials_card',
+    imageLicense: matchedPhotoUrl
+      ? 'Uploaded player portrait'
+      : 'Copyright-safe generated broadcast monogram card (no third-party image rights required)',
+    imageAttribution: matchedPhotoUrl ? '' : 'IPL Auction Simulator Broadcast Graphic',
     roundSet: deriveRoundSet(seed.category, seed.role),
     status: 'upcoming',
     soldToParticipantId: null,
